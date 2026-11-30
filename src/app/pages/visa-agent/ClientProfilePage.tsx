@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import {
    User,
    Mail,
@@ -1159,16 +1160,16 @@ export function ClientProfilePage() {
                      <div className="p-8 space-y-4">
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">DS-160 Confirmation Number</label>
-                           <input type="text" value={ds160ConfirmationNo} onChange={e => setDs160ConfirmationNo(e.target.value)} placeholder="AA00..." className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="text" value={ds160ConfirmationNo} onChange={e => setDs160ConfirmationNo(e.target.value)} placeholder="AA00..." className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                            <div className="space-y-2">
                               <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Portal Username</label>
-                              <input type="text" value={ds160Username} onChange={e => setDs160Username(e.target.value)} placeholder="Username" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                              <SmoothInput type="text" value={ds160Username} onChange={e => setDs160Username(e.target.value)} placeholder="Username" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                            </div>
                            <div className="space-y-2">
                               <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Portal Password</label>
-                              <input type="password" value={ds160Password} onChange={e => setDs160Password(e.target.value)} placeholder="••••••••" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                              <SmoothInput type="password" value={ds160Password} onChange={e => setDs160Password(e.target.value)} placeholder="••••••••" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                            </div>
                         </div>
                      </div>
@@ -1216,20 +1217,20 @@ export function ClientProfilePage() {
                         <div className="grid grid-cols-2 gap-4">
                            <div className="space-y-2">
                               <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Portal Name</label>
-                              <input type="text" value={portalName} onChange={e => setPortalName(e.target.value)} placeholder="e.g. US AIS" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                              <SmoothInput type="text" value={portalName} onChange={e => setPortalName(e.target.value)} placeholder="e.g. US AIS" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                            </div>
                            <div className="space-y-2">
                               <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Portal URL</label>
-                              <input type="text" value={portalUrl} onChange={e => setPortalUrl(e.target.value)} placeholder="https://..." className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                              <SmoothInput type="text" value={portalUrl} onChange={e => setPortalUrl(e.target.value)} placeholder="https://..." className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                            </div>
                         </div>
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Email / Username</label>
-                           <input type="text" value={portalUsername} onChange={e => setPortalUsername(e.target.value)} placeholder="portal-email@example.com" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="text" value={portalUsername} onChange={e => setPortalUsername(e.target.value)} placeholder="portal-email@example.com" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Password</label>
-                           <input type="password" value={portalPassword} onChange={e => setPortalPassword(e.target.value)} placeholder="••••••••" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="password" value={portalPassword} onChange={e => setPortalPassword(e.target.value)} placeholder="••••••••" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                      </div>
 
@@ -1262,11 +1263,11 @@ export function ClientProfilePage() {
                      <div className="p-8 space-y-4">
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Amount (INR)</label>
-                           <input type="number" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} placeholder="15000" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="number" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} placeholder="15000" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Description</label>
-                           <input type="text" value={paymentDesc} onChange={e => setPaymentDesc(e.target.value)} placeholder="Visa Portal Fee / Service Charge" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="text" value={paymentDesc} onChange={e => setPaymentDesc(e.target.value)} placeholder="Visa Portal Fee / Service Charge" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                      </div>
 
@@ -1299,15 +1300,15 @@ export function ClientProfilePage() {
                      <div className="p-8 space-y-4">
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Biometric Appointment Date</label>
-                           <input type="date" value={biometricDate} onChange={e => setBiometricDate(e.target.value)} className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="date" value={biometricDate} onChange={e => setBiometricDate(e.target.value)} className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Consular Interview Date</label>
-                           <input type="date" value={interviewDate} onChange={e => setInterviewDate(e.target.value)} className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="date" value={interviewDate} onChange={e => setInterviewDate(e.target.value)} className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                         <div className="space-y-2">
                            <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">VAC / Consulate Location</label>
-                           <input type="text" value={appointmentLocation} onChange={e => setAppointmentLocation(e.target.value)} placeholder="e.g. Hyderabad / Chennai" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
+                           <SmoothInput type="text" value={appointmentLocation} onChange={e => setAppointmentLocation(e.target.value)} placeholder="e.g. Hyderabad / Chennai" className="w-full px-6 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold focus:outline-none" />
                         </div>
                      </div>
 

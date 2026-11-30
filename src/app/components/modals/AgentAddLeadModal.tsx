@@ -2,6 +2,7 @@ import { X, Loader2, User, Phone, Mail } from "lucide-react";
 import { useState } from "react";
 import { agentApi } from "../../../lib/api";
 import { toast } from "sonner";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AgentAddLeadModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export function AgentAddLeadModal({ isOpen, onClose, onSuccess }: AgentAddLeadMo
               </label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="text"
                   required
                   value={formData.name}
@@ -82,7 +83,7 @@ export function AgentAddLeadModal({ isOpen, onClose, onSuccess }: AgentAddLeadMo
               </label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -98,7 +99,7 @@ export function AgentAddLeadModal({ isOpen, onClose, onSuccess }: AgentAddLeadMo
               </label>
               <div className="relative">
                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="tel"
                   required
                   value={formData.phone}

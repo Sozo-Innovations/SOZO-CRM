@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Briefcase, Search, Filter, Download, Plus, Trash2 } from "lucide-react";
 import { userApi } from "../../lib/api";
 import { AddVisaAgentModal } from "../components/modals/AddVisaAgentModal";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function VisaAgentsPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -50,7 +51,7 @@ export function VisaAgentsPage() {
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
           <div className="flex-1 min-w-[200px] relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6B7280]" />
-            <input
+            <SmoothInput
               type="text"
               placeholder="Search visa agents..."
               value={searchTerm}

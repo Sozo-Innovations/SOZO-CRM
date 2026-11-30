@@ -1,23 +1,28 @@
-import { Gift, Globe, Calendar, CheckCircle2, XCircle, Loader2, Plus, X, Trash2 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Calendar, Gift, Globe, Loader2, Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import { adminApi, configApi } from "../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
+
+const emptyForm = { title: "", description: "", countryTarget: "", isActive: true, expiresAt: "" };
+
+const fieldClass =
+  "mt-2 block w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-[15px] font-normal text-[var(--ink)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10";
 
 export function PartnerOffersPage() {
+  const reduceMotion = useReducedMotion();
   const [offers, setOffers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  // Create dialog states
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    countryTarget: "",
-    isActive: true,
-    expiresAt: ""
-  });
+  const [formData, setFormData] = useState(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
+
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const role = localStorage.getItem("userRole");
   const canCreate = role === "ADMIN";
@@ -26,369 +31,384 @@ export function PartnerOffersPage() {
     fetchOffers();
   }, []);
 
+  // Escape closes whichever dialog is open
+  useEffect(() => {
+    if (!showCreateModal && !deleteTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (deleteTarget && !deleting) setDeleteTarget(null);
+      else if (showCreateModal && !isSubmitting) setShowCreateModal(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showCreateModal, deleteTarget, deleting, isSubmitting]);
+
   const fetchOffers = async () => {
     setLoading(true);
     try {
       const res = await adminApi.system.getOffers();
-      // API returns { success: true, data: [...] }
-      const raw = res.data;
-      setOffers(Array.isArray(raw) ? raw : []);
-    } catch (err) {
+      setOffers(Array.isArray(res.data) ? res.data : []);
+    } catch (err: any) {
       console.error("Failed to fetch partner offers:", err);
+      toast.error(err?.message || "We couldn't load partner offers. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   const handleToggleStatus = async (offerId: string, isActive: boolean) => {
+    setTogglingId(offerId);
     try {
       await adminApi.system.toggleOfferStatus(offerId, isActive);
-      fetchOffers();
+      setOffers((prev) => prev.map((o) => (o._id === offerId ? { ...o, isActive } : o)));
+      toast.success(isActive ? "Offer activated." : "Offer deactivated.");
     } catch (err: any) {
       console.error("Failed to toggle offer status:", err);
-      alert(err.message || "Failed to update offer status");
+      toast.error(err.message || "We couldn't update this offer. Please try again.");
+    } finally {
+      setTogglingId(null);
     }
   };
 
-  const handleDeleteOffer = async (offerId: string) => {
-    if (!window.confirm("Are you sure you want to delete this offer permanently?")) {
-      return;
-    }
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await adminApi.system.deleteOffer(offerId);
+      await adminApi.system.deleteOffer(deleteTarget._id);
+      toast.success("Offer deleted.");
+      setDeleteTarget(null);
       fetchOffers();
     } catch (err: any) {
       console.error("Failed to delete offer:", err);
-      alert(err.message || "Failed to delete offer");
+      toast.error(err.message || "We couldn't delete this offer. Please try again.");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleCreateOffer = async (e: React.FormEvent) => {
+  const openCreate = () => {
+    setErrorMsg("");
+    setFormData(emptyForm);
+    setShowCreateModal(true);
+  };
+
+  const handleCreateOffer = async (e: FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim() || !formData.description.trim()) {
-      setErrorMsg("Title and Description are required.");
+      setErrorMsg("Add a title and a description to post this offer.");
       return;
     }
     setIsSubmitting(true);
     setErrorMsg("");
-    setSuccessMsg("");
     try {
       const payload: any = {
         title: formData.title.trim(),
         description: formData.description.trim(),
-        isActive: formData.isActive
+        isActive: formData.isActive,
       };
-      if (formData.countryTarget.trim()) {
-        payload.countryTarget = formData.countryTarget.trim();
-      }
-      if (formData.expiresAt) {
-        payload.expiresAt = new Date(formData.expiresAt).toISOString();
-      }
+      if (formData.countryTarget.trim()) payload.countryTarget = formData.countryTarget.trim();
+      if (formData.expiresAt) payload.expiresAt = new Date(formData.expiresAt).toISOString();
 
       await configApi.createOffer(payload);
-
-      setSuccessMsg("Offer successfully posted!");
-      setFormData({
-        title: "",
-        description: "",
-        countryTarget: "",
-        isActive: true,
-        expiresAt: ""
-      });
+      toast.success("Offer posted.");
+      setShowCreateModal(false);
+      setFormData(emptyForm);
       fetchOffers();
-      setTimeout(() => {
-        setShowCreateModal(false);
-        setSuccessMsg("");
-      }, 1200);
     } catch (err: any) {
       console.error("Failed to create offer:", err);
-      setErrorMsg(err.message || "Failed to post partner offer. Please try again.");
+      setErrorMsg(err.message || "We couldn't post this offer. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const backdrop = "fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[var(--ink)]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5";
+
   return (
-    <div className="space-y-8 relative">
-      {loading && (
-        <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-50 flex items-center justify-center">
-          <Loader2 className="w-10 h-10 text-[#4F46E5] animate-spin" />
-        </div>
-      )}
+    <div className="gx-app min-h-full bg-[var(--paper)] p-4 text-[var(--ink)] antialiased sm:p-6 lg:p-8">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+        .gx-app { --ink:#14213D; --ink-soft:#4B5566; --paper:#F7F4EE; --line:#E4DED3; --teal:#0F766E; --teal-tint:#E3F1EE; --amber:#F2B544; font-family:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif; }
+        .gx-display { font-family:'Fraunces',Georgia,serif; letter-spacing:-0.025em; }
+        .gx-app :focus-visible { outline:3px solid var(--teal); outline-offset:2px; border-radius:8px; }
+      `}</style>
 
-      {/* Header Area */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-[#111827]">Partner Offers</h1>
-          <p className="text-sm text-[#6B7280]">Manage exclusive offers from loans, flights, and accommodation partners.</p>
-        </div>
-        {canCreate && (
-          <button
-            onClick={() => {
-              setErrorMsg("");
-              setSuccessMsg("");
-              setShowCreateModal(true);
-            }}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#4F46E5] text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-[#4338CA] transition-all hover:shadow-lg hover:shadow-indigo-100 active:scale-95 shadow-sm whitespace-nowrap"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            Post Partner Offer
-          </button>
-        )}
-      </div>
-
-      {/* Offers Banners */}
-      <div className="flex flex-col gap-5">
-        {offers.length === 0 && !loading && (
-          <div className="py-20 text-center bg-white rounded-2xl border border-dashed border-[#E5E7EB]">
-            <Gift className="w-12 h-12 text-[#CBD5E1] mx-auto mb-3" />
-            <p className="text-sm font-bold text-[#9CA3AF]">No partner offers found.</p>
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="gx-display text-3xl font-medium sm:text-4xl">Partner offers</h1>
+            <p className="mt-2 max-w-xl text-[15px] leading-7 text-[var(--ink-soft)]">Manage exclusive offers from your loan, flight, and accommodation partners.</p>
           </div>
-        )}
-
-        {offers.map((offer, i) => {
-          const isExpired = offer.expiresAt && new Date(offer.expiresAt) < new Date();
-          const isActive = offer.isActive && !isExpired;
-          const expiryDate = offer.expiresAt ? new Date(offer.expiresAt) : null;
-          const daysLeft = expiryDate
-            ? Math.max(0, Math.ceil((expiryDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-            : null;
-
-          return (
-            <div
-              key={offer._id || i}
-              className={`relative bg-white rounded-2xl border overflow-hidden shadow-sm transition-all hover:shadow-md ${
-                isActive ? "border-indigo-200" : "border-[#E5E7EB] opacity-70"
-              }`}
+          {canCreate && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[var(--teal)] px-6 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-[#0B5C56]"
             >
-              {/* Gradient Banner Strip */}
-              <div className={`h-2 w-full ${isActive ? "bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" : "bg-gradient-to-r from-gray-300 to-gray-400"}`} />
+              <Plus className="h-4 w-4" />
+              Post offer
+            </button>
+          )}
+        </div>
 
-              <div className="p-6 flex flex-col md:flex-row items-start md:items-center gap-6">
-                {/* Icon */}
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md ${isActive ? "bg-gradient-to-br from-indigo-500 to-purple-600 shadow-indigo-200" : "bg-gray-100"}`}>
-                  <Gift className={`w-7 h-7 ${isActive ? "text-white" : "text-gray-400"}`} />
-                </div>
-
-                {/* Content */}
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <h3 className="text-lg font-black text-[#111827]">{offer.title}</h3>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                      isActive ? "bg-green-50 text-green-600 border border-green-100" : "bg-gray-100 text-gray-500 border border-gray-200"
-                    }`}>
-                      {isActive ? "Active" : isExpired ? "Expired" : "Inactive"}
-                    </span>
+        {/* Offers */}
+        <div className="mt-8 flex flex-col gap-4" aria-busy={loading}>
+          {loading &&
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="rounded-3xl border border-[var(--line)] bg-white p-6">
+                <div className="flex gap-5">
+                  <div className="h-12 w-12 animate-pulse rounded-2xl bg-[var(--paper)]" />
+                  <div className="flex-1 space-y-3">
+                    <div className="h-5 w-1/3 animate-pulse rounded-full bg-[var(--paper)]" />
+                    <div className="h-4 w-3/4 animate-pulse rounded-full bg-[var(--paper)]" />
                   </div>
+                </div>
+              </div>
+            ))}
 
-                  <p className="text-sm text-[#6B7280] mb-4 leading-relaxed">{offer.description}</p>
+          {!loading && offers.length === 0 && (
+            <div className="flex flex-col items-center rounded-3xl border border-dashed border-[var(--line)] bg-white px-6 py-16 text-center">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--teal-tint)] text-[var(--teal)]">
+                <Gift className="h-6 w-6" />
+              </span>
+              <h3 className="gx-display mt-5 text-2xl font-medium">No partner offers yet</h3>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-[var(--ink-soft)]">{canCreate ? "Post your first offer to share a partner benefit with your team and students." : "Offers posted by your administrator will appear here."}</p>
+              {canCreate && (
+                <button type="button" onClick={openCreate} className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--teal)] px-6 text-sm font-semibold text-white transition hover:bg-[#0B5C56]">
+                  <Plus className="h-4 w-4" />
+                  Post offer
+                </button>
+              )}
+            </div>
+          )}
 
-                  <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex items-center gap-1.5 text-xs text-[#6B7280] font-medium">
-                      <Globe className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>Target: <span className="font-bold text-[#374151]">{offer.countryTarget || "Global"}</span></span>
+          {!loading &&
+            offers.map((offer, i) => {
+              const expiryDate = offer.expiresAt ? new Date(offer.expiresAt) : null;
+              const isExpired = !!expiryDate && expiryDate < new Date();
+              const isActive = !!offer.isActive && !isExpired;
+              const daysLeft = expiryDate ? Math.max(0, Math.ceil((expiryDate.getTime() - Date.now()) / 86400000)) : null;
+              const statusLabel = isActive ? "Active" : isExpired ? "Expired" : "Inactive";
+
+              return (
+                <article key={offer._id || i} className="flex flex-col gap-5 rounded-3xl border border-[var(--line)] bg-white p-5 sm:flex-row sm:items-start sm:p-6">
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${isActive ? "bg-[var(--teal-tint)] text-[var(--teal)]" : "bg-[var(--paper)] text-slate-400"}`}>
+                    <Gift className="h-6 w-6" />
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="text-lg font-semibold">{offer.title}</h3>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${isActive ? "bg-[var(--teal-tint)] text-[var(--teal)]" : isExpired ? "bg-rose-50 text-rose-700" : "bg-[var(--paper)] text-[var(--ink-soft)]"}`}>{statusLabel}</span>
                     </div>
-                    {expiryDate && (
-                      <div className="flex items-center gap-1.5 text-xs text-[#6B7280] font-medium">
-                        <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                        <span>
-                          Expires: <span className="font-bold text-[#374151]">{expiryDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                          {daysLeft !== null && isActive && (
-                            <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-black ${daysLeft <= 3 ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
+                    <p className="mt-2 text-[15px] leading-7 text-[var(--ink-soft)]">{offer.description}</p>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--ink-soft)]">
+                      <span className="inline-flex items-center gap-2">
+                        <Globe className="h-4 w-4 text-[var(--teal)]" />
+                        {offer.countryTarget || "Global"}
+                      </span>
+                      {expiryDate && (
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          <Calendar className="h-4 w-4 text-[var(--teal)]" />
+                          Expires {expiryDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                          {isActive && daysLeft !== null && (
+                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${daysLeft <= 3 ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>
                               {daysLeft === 0 ? "Expires today" : `${daysLeft}d left`}
                             </span>
                           )}
                         </span>
-                      </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end">
+                    <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+                      <span className="text-[var(--ink-soft)]">{offer.isActive ? "On" : "Off"}</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!!offer.isActive}
+                        aria-label={`${offer.isActive ? "Deactivate" : "Activate"} ${offer.title}`}
+                        disabled={togglingId === offer._id}
+                        onClick={() => handleToggleStatus(offer._id, !offer.isActive)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${offer.isActive ? "bg-[var(--teal)]" : "bg-slate-300"}`}
+                      >
+                        <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${offer.isActive ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+                      </button>
+                    </label>
+                    {canCreate && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(offer)}
+                        aria-label={`Delete ${offer.title}`}
+                        className="grid h-9 w-9 place-items-center rounded-full text-[var(--ink-soft)] transition hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     )}
                   </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleToggleStatus(offer._id, false); }}
-                    className="p-2 text-[#9CA3AF] hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                    title="Deactivate"
-                  >
-                    <XCircle className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleToggleStatus(offer._id, true); }}
-                    className="p-2 text-[#9CA3AF] hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-                    title="Activate"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
-                  {canCreate && (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteOffer(offer._id); }}
-                      className="p-2 text-[#9CA3AF] hover:text-red-600 hover:bg-red-100 rounded-lg transition-colors"
-                      title="Delete Offer (Admin)"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+                </article>
+              );
+            })}
+        </div>
       </div>
 
-      {/* Elegant Dialog Box (Modal) */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-[100] overflow-y-auto">
-          <div className="flex items-center justify-center min-h-screen p-4">
-            {/* Backdrop */}
-            <div
-              className="fixed inset-0 bg-[#111827]/40 backdrop-blur-md transition-opacity"
-              onClick={() => !isSubmitting && setShowCreateModal(false)}
-            />
-
-            {/* Modal Content */}
-            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 sm:p-8 border border-[#E5E7EB] animate-in fade-in zoom-in-95 duration-200">
-
-              {/* Header */}
-              <div className="flex items-start justify-between mb-6">
-                <div>
-                  <h2 className="text-xl font-black text-[#111827] mb-1">Post Partner Offer</h2>
-                  <p className="text-xs text-[#6B7280]">Fill out the details below to distribute a new exclusive partner benefit.</p>
-                </div>
-                <button
-                  onClick={() => setShowCreateModal(false)}
-                  className="p-2 hover:bg-[#F3F4F6] rounded-full text-[#6B7280] hover:text-[#111827] transition-all active:scale-90"
-                >
-                  <X className="w-5 h-5" />
+      {/* Create offer dialog */}
+      <AnimatePresence>
+        {showCreateModal && (
+          <motion.div
+            className={backdrop}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !isSubmitting) setShowCreateModal(false);
+            }}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="offer-dialog-title"
+              initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="my-auto w-full max-w-xl overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            >
+              <div className="relative overflow-hidden bg-[var(--ink)] px-6 py-6 text-white sm:px-8">
+                <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[var(--teal)]/35 blur-3xl" />
+                <button type="button" onClick={() => setShowCreateModal(false)} disabled={isSubmitting} aria-label="Close" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white">
+                  <X className="h-5 w-5" />
                 </button>
+                <h2 id="offer-dialog-title" className="gx-display relative pr-10 text-3xl font-medium">Post partner offer</h2>
+                <p className="relative mt-2 max-w-md text-sm leading-6 text-white/70">Share a new partner benefit with your team and students.</p>
               </div>
 
-              {/* Endpoint Tech Specs Badge */}
+              <form onSubmit={handleCreateOffer} className="max-h-[70vh] space-y-5 overflow-y-auto px-6 py-6 sm:px-8 sm:py-7">
+                {errorMsg && (
+                  <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {errorMsg}
+                  </p>
+                )}
 
-
-              {/* Success / Error Messages */}
-              {errorMsg && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-2xl text-xs font-semibold text-red-600">
-                  {errorMsg}
-                </div>
-              )}
-              {successMsg && (
-                <div className="mb-6 p-4 bg-green-50 border border-green-100 rounded-2xl text-xs font-semibold text-green-600 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
-                  {successMsg}
-                </div>
-              )}
-
-              {/* Form */}
-              <form onSubmit={handleCreateOffer} className="space-y-5">
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-[#374151] mb-2">
-                    Offer Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
+                <label className="block text-sm font-semibold">
+                  Offer title <span className="text-rose-600">*</span>
+                  <SmoothInput
                     required
                     type="text"
-                    className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-transparent transition-all font-medium text-sm text-[#111827]"
-                    placeholder="e.g. Canada Fall Intake 2026 Special Bonus"
+                    className={fieldClass}
+                    placeholder="e.g. Canada fall intake 2026 bonus"
                     value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    onChange={(e: any) => setFormData({ ...formData, title: e.target.value })}
                   />
-                </div>
+                </label>
 
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-[#374151] mb-2">
-                    Description <span className="text-red-500">*</span>
-                  </label>
+                <label className="block text-sm font-semibold">
+                  Description <span className="text-rose-600">*</span>
                   <textarea
                     required
                     rows={4}
-                    className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-transparent transition-all resize-none font-medium text-sm text-[#111827]"
-                    placeholder="Provide details about the partner benefit, requirements, commissions..."
+                    className={`${fieldClass} resize-none`}
+                    placeholder="Describe the benefit, who it's for, and any requirements"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   />
-                </div>
+                </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-black uppercase tracking-wider text-[#374151] mb-2">
-                      Country Target
-                    </label>
-                    <input
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">
+                    Country
+                    <SmoothInput
                       type="text"
-                      className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-transparent transition-all font-medium text-sm text-[#111827]"
-                      placeholder="e.g. Canada (default: Global)"
+                      className={fieldClass}
+                      placeholder="Leave blank for Global"
                       value={formData.countryTarget}
-                      onChange={(e) => setFormData({ ...formData, countryTarget: e.target.value })}
+                      onChange={(e: any) => setFormData({ ...formData, countryTarget: e.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-black uppercase tracking-wider text-[#374151] mb-2">
-                      Expiry Date & Time
-                    </label>
-                    <input
+                  </label>
+                  <label className="block text-sm font-semibold">
+                    Expires on
+                    <SmoothInput
                       type="datetime-local"
-                      className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-transparent transition-all font-medium text-sm text-[#111827]"
+                      className={fieldClass}
                       value={formData.expiresAt}
-                      onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
+                      onChange={(e: any) => setFormData({ ...formData, expiresAt: e.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
 
-                {/* Is Active Toggle Selector */}
-                <div className="bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl p-4 flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className="text-xs font-black uppercase tracking-wider text-[#374151]">
-                      Offer Status
-                    </span>
-                    <span className="text-[10px] text-[#6B7280] font-semibold mt-0.5">
-                      Indicates whether this offer starts immediately active.
-                    </span>
+                <div className="flex items-center justify-between gap-4 rounded-2xl bg-[var(--paper)] p-4">
+                  <div>
+                    <p id="active-label" className="text-sm font-semibold">Make it live right away</p>
+                    <p className="mt-0.5 text-xs text-[var(--ink-soft)]">Turn this off to save the offer as inactive.</p>
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={formData.isActive}
+                    aria-labelledby="active-label"
                     onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
-                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${formData.isActive ? 'bg-[#4F46E5]' : 'bg-[#E5E7EB]'
-                      }`}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${formData.isActive ? "bg-[var(--teal)]" : "bg-slate-300"}`}
                   >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${formData.isActive ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                    />
+                    <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${formData.isActive ? "translate-x-[22px]" : "translate-x-0.5"}`} />
                   </button>
                 </div>
 
-                {/* Footer Actions */}
-                <div className="pt-4 flex gap-3">
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => setShowCreateModal(false)}
-                    className="flex-1 px-5 py-3.5 border border-[#E5E7EB] text-[#4B5563] rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#F9FAFB] active:scale-95 transition-all"
-                  >
+                <div className="flex flex-col-reverse gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:justify-end">
+                  <button type="button" disabled={isSubmitting} onClick={() => setShowCreateModal(false)} className="min-h-11 rounded-xl px-5 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--paper)]">
                     Cancel
                   </button>
-                  <button
-                    disabled={isSubmitting}
-                    type="submit"
-                    className="flex-1 px-5 py-3.5 bg-[#4F46E5] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-[#4338CA] active:scale-95 disabled:opacity-50 transition-all shadow-md shadow-indigo-100 flex items-center justify-center gap-2"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Posting...
-                      </>
-                    ) : (
-                      "Post Offer"
-                    )}
+                  <button type="submit" disabled={isSubmitting} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--teal)] px-6 font-semibold text-white transition hover:bg-[#0B5C56] disabled:cursor-wait disabled:opacity-60">
+                    {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {isSubmitting ? "Posting…" : "Post offer"}
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete confirmation (replaces window.confirm) */}
+      <AnimatePresence>
+        {deleteTarget && (
+          <motion.div
+            className={`${backdrop} z-[60]`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !deleting) setDeleteTarget(null);
+            }}
+          >
+            <motion.section
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="delete-offer-title"
+              initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="w-full max-w-md rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px] sm:p-8"
+            >
+              <h2 id="delete-offer-title" className="gx-display text-2xl font-medium">Delete this offer?</h2>
+              <p className="mt-2 text-sm leading-6 text-[var(--ink-soft)]">
+                <span className="font-semibold text-[var(--ink)]">{deleteTarget.title}</span> will be removed permanently. This can't be undone.
+              </p>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button type="button" onClick={() => setDeleteTarget(null)} disabled={deleting} className="min-h-11 rounded-xl px-5 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--paper)]">
+                  Cancel
+                </button>
+                <button type="button" onClick={confirmDelete} disabled={deleting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-wait disabled:opacity-70">
+                  {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Delete offer
+                </button>
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
-

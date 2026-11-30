@@ -9,6 +9,7 @@ import { useIsMobile } from "./use-mobile";
 import { cn } from "./utils";
 import { Button } from "./button";
 import { Input } from "./input";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import { Separator } from "./separator";
 import {
   Sheet,
@@ -323,7 +324,7 @@ function SidebarInput({
   ...props
 }: React.ComponentProps<typeof Input>) {
   return (
-    <Input
+    <SmoothInput
       data-slot="sidebar-input"
       data-sidebar="input"
       className={cn("bg-background h-8 w-full shadow-none", className)}

@@ -1,6 +1,7 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router";
-import { 
+import {
   GraduationCap, 
   Briefcase, 
   MapPin, 
@@ -153,7 +154,7 @@ export function AlumniRegisterPage() {
                 <div className="space-y-4">
                   <div className="relative group">
                     <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="name"
                       required
@@ -165,7 +166,7 @@ export function AlumniRegisterPage() {
                   </div>
                   <div className="relative group">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="email" 
                       name="email"
                       required
@@ -177,7 +178,7 @@ export function AlumniRegisterPage() {
                   </div>
                   <div className="relative group">
                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="tel" 
                       name="phone"
                       required
@@ -189,7 +190,7 @@ export function AlumniRegisterPage() {
                   </div>
                   <div className="relative group">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="password" 
                       name="password"
                       required
@@ -208,7 +209,7 @@ export function AlumniRegisterPage() {
                 <div className="space-y-4">
                   <div className="relative group">
                     <GraduationCap className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="alumniDetails.university"
                       required
@@ -220,7 +221,7 @@ export function AlumniRegisterPage() {
                   </div>
                   <div className="relative group">
                     <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="alumniDetails.currentWorkingRole"
                       required
@@ -232,7 +233,7 @@ export function AlumniRegisterPage() {
                   </div>
                   <div className="relative group">
                     <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="alumniDetails.livingLocation"
                       required

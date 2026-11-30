@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import { 
   User, 
   Mail, 
@@ -113,7 +114,7 @@ export function CreateClientPage() {
                     <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Full Name</label>
                     <div className="relative">
                       <User className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                      <input 
+                      <SmoothInput 
                         required
                         type="text" 
                         value={formData.fullName}
@@ -128,7 +129,7 @@ export function CreateClientPage() {
                     <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Email Address</label>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                      <input 
+                      <SmoothInput 
                         required
                         type="email" 
                         value={formData.email}
@@ -143,7 +144,7 @@ export function CreateClientPage() {
                     <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Contact Number</label>
                     <div className="relative">
                       <Phone className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                      <input 
+                      <SmoothInput 
                         required
                         type="tel" 
                         value={formData.contact}
@@ -169,7 +170,7 @@ export function CreateClientPage() {
                       <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Passport Number</label>
                       <div className="relative">
                         <IdCard className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                        <input 
+                        <SmoothInput 
                           required
                           type="text" 
                           value={formData.passport}
@@ -183,7 +184,7 @@ export function CreateClientPage() {
                       <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Aadhar / National ID</label>
                       <div className="relative">
                         <CreditCard className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                        <input 
+                        <SmoothInput 
                           required
                           type="text" 
                           value={formData.aadhar}
@@ -236,7 +237,7 @@ export function CreateClientPage() {
                 <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Cut-off Dates / Deadline</label>
                 <div className="relative">
                   <Calendar className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input 
+                  <SmoothInput 
                     type="text" 
                     value={formData.cutOffDates}
                     onChange={(e) => setFormData({...formData, cutOffDates: e.target.value})}
@@ -249,7 +250,7 @@ export function CreateClientPage() {
                 <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Location Priority</label>
                 <div className="relative">
                   <MapPin className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input 
+                  <SmoothInput 
                     type="text" 
                     value={formData.locationPriority}
                     onChange={(e) => setFormData({...formData, locationPriority: e.target.value})}

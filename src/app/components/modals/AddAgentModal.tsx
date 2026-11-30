@@ -1,6 +1,7 @@
 import { X, Upload, Loader2, CheckCircle2, ShieldCheck, AlertCircle, Search } from "lucide-react";
 import { useState, useEffect } from "react";
 import { userApi, amApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AddAgentModalProps {
   isOpen: boolean;
@@ -235,7 +236,7 @@ export function AddAgentModal({ isOpen, onClose, onSuccess }: AddAgentModalProps
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Business Name *</label>
-                  <input 
+                  <SmoothInput 
                     type="text" 
                     required 
                     value={formData.businessName} 
@@ -249,15 +250,15 @@ export function AddAgentModal({ isOpen, onClose, onSuccess }: AddAgentModalProps
                 </div>
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Business Owner Name *</label>
-                  <input type="text" required value={formData.businessOwnerName} onChange={(e) => setFormData({ ...formData, businessOwnerName: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"/>
+                  <SmoothInput type="text" required value={formData.businessOwnerName} onChange={(e) => setFormData({ ...formData, businessOwnerName: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"/>
                 </div>
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Official Email *</label>
-                  <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"/>
+                  <SmoothInput type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"/>
                 </div>
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">WhatsApp Number *</label>
-                  <input type="tel" required value={formData.whatsapp} onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"/>
+                  <SmoothInput type="tel" required value={formData.whatsapp} onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"/>
                 </div>
                 {isAM && (
                   <div>
@@ -281,7 +282,7 @@ export function AddAgentModal({ isOpen, onClose, onSuccess }: AddAgentModalProps
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Maps Location URL *</label>
-                  <input type="url" required value={formData.locationUrl} onChange={(e) => setFormData({ ...formData, locationUrl: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" placeholder="Paste Google Maps Link" />
+                  <SmoothInput type="url" required value={formData.locationUrl} onChange={(e) => setFormData({ ...formData, locationUrl: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" placeholder="Paste Google Maps Link" />
                 </div>
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Nature Of Business *</label>
@@ -295,16 +296,16 @@ export function AddAgentModal({ isOpen, onClose, onSuccess }: AddAgentModalProps
                 </div>
                 <div>
                   <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Business Area *</label>
-                  <input type="text" required value={formData.businessArea} onChange={(e) => setFormData({ ...formData, businessArea: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
+                  <SmoothInput type="text" required value={formData.businessArea} onChange={(e) => setFormData({ ...formData, businessArea: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Street *</label>
-                    <input type="text" required value={formData.street} onChange={(e) => setFormData({ ...formData, street: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
+                    <SmoothInput type="text" required value={formData.street} onChange={(e) => setFormData({ ...formData, street: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
                   </div>
                   <div>
                     <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Line Number</label>
-                    <input type="text" value={formData.lineNumber} onChange={(e) => setFormData({ ...formData, lineNumber: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
+                    <SmoothInput type="text" value={formData.lineNumber} onChange={(e) => setFormData({ ...formData, lineNumber: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
                   </div>
                 </div>
               </div>
@@ -369,11 +370,11 @@ export function AddAgentModal({ isOpen, onClose, onSuccess }: AddAgentModalProps
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Bank Name</label>
-                    <input type="text" value={formData.bankName} onChange={(e) => setFormData({ ...formData, bankName: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
+                    <SmoothInput type="text" value={formData.bankName} onChange={(e) => setFormData({ ...formData, bankName: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
                   </div>
                   <div>
                     <label className="block text-xs font-black text-[#374151] uppercase tracking-wider mb-2">Account Number</label>
-                    <input type="text" value={formData.accountNo} onChange={(e) => setFormData({ ...formData, accountNo: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
+                    <SmoothInput type="text" value={formData.accountNo} onChange={(e) => setFormData({ ...formData, accountNo: e.target.value })} className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all" />
                   </div>
                 </div>
               </div>

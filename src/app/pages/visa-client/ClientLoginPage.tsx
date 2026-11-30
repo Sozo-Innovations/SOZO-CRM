@@ -1,4 +1,5 @@
-import { 
+ import { SmoothInput } from "@/app/components/ui/smooth-input";
+ import {
   Lock, 
   User, 
   ArrowRight, 
@@ -90,7 +91,7 @@ export function ClientLoginPage() {
                 <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">GXVC ID</label>
                 <div className="relative">
                   <User className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input 
+                  <SmoothInput 
                     required
                     type="text" 
                     value={gxvcId}
@@ -105,7 +106,7 @@ export function ClientLoginPage() {
                 <label className="text-[10px] font-black text-[#6B7280] uppercase tracking-widest ml-1">Password</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input 
+                  <SmoothInput 
                     required
                     type="password" 
                     value={password}

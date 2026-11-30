@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Briefcase, MapPin, DollarSign, Clock, MessageCircle, Send, X, FileText, Upload } from "lucide-react";
 import { studentApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function StudentJobsPage() {
   const [activeTab, setActiveTab] = useState<"jobs" | "applications">("jobs");
@@ -234,7 +235,7 @@ export function StudentJobsPage() {
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <Upload className="h-5 w-5 text-slate-400" />
                   </div>
-                  <input
+                  <SmoothInput
                     type="url"
                     required
                     placeholder="https://drive.google.com/..."
@@ -301,7 +302,7 @@ export function StudentJobsPage() {
           </div>
           <div className="p-4 border-t border-slate-100 bg-white">
             <form onSubmit={sendMessage} className="flex gap-2">
-              <input
+              <SmoothInput
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}

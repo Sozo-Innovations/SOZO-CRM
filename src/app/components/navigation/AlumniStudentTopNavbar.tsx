@@ -3,6 +3,7 @@ import { NotificationBell } from "../notifications/NotificationBell";
 import { Link } from "react-router";
 import { useState, useEffect } from "react";
 import { alumniApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniStudentTopNavbar() {
   const [profile, setProfile] = useState<any>(null);
@@ -39,7 +40,7 @@ export function AlumniStudentTopNavbar() {
       <div className="flex items-center gap-6 flex-1">
         <div className="relative w-full max-w-md hidden md:block">
           <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
+          <SmoothInput
             type="text"
             placeholder="Search students, jobs, or requests..."
             className="w-full pl-12 pr-4 py-2.5 bg-slate-50 border-none rounded-2xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-violet-500/20 transition-shadow"

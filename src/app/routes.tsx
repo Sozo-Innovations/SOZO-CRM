@@ -1,10 +1,17 @@
 import { createBrowserRouter } from "react-router";
+import { MaintenanceGate } from "./components/MaintenanceGate";
+import { LandingPage } from "./pages/LandingPage";
+import { ContactUsPage } from "./pages/ContactUsPage";
+import { PrivacyPolicyPage } from "./pages/PrivacyPolicyPage";
+import { TermsOfServicePage } from "./pages/TermsOfServicePage";
 import { LoginPage } from "./pages/LoginPage";
+import { WorkspacePage } from "./pages/WorkspacePage";
 import { AlumniRegisterPage } from "./pages/AlumniRegisterPage";
 import { StudentRegisterPage } from "./pages/StudentRegisterPage";
 import { DashboardLayout } from "./components/layouts/DashboardLayout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DashboardPage } from "./pages/DashboardPage";
+import { PlatformOwnerDashboardPage } from "./pages/PlatformOwnerDashboardPage";
 import { LeadsPage } from "./pages/LeadsPage";
 import { LeadDetailsPage } from "./pages/LeadDetailsPage";
 import { StudentsPage } from "./pages/StudentsPage";
@@ -109,8 +116,11 @@ import { AlumniBrandAmbassadorPage } from "./pages/alumni/AlumniBrandAmbassadorP
 import { AlumniProfilePage } from "./pages/alumni/AlumniProfilePage";
 import { AlumniBookingsPage } from "./pages/alumni/AlumniBookingsPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { WorkspacePathRedirect } from "./pages/WorkspacePathRedirect";
+import { GoogleOAuthCallbackPage } from "./pages/GoogleOAuthCallbackPage";
+import { AICallingPage } from "./pages/AICallingPage";
 
-export const router = createBrowserRouter([
+const appRoutes = [
   {
     path: "/login",
     Component: LoginPage,
@@ -118,6 +128,10 @@ export const router = createBrowserRouter([
   {
     path: "/forgot-password",
     element: <ForgotPasswordPage />,
+  },
+  {
+    path: "/google-oauth/callback",
+    Component: GoogleOAuthCallbackPage,
   },
   {
     path: "/alumni/register",
@@ -129,10 +143,40 @@ export const router = createBrowserRouter([
   },
   {
     path: "/",
-    Component: DashboardLayout,
-    errorElement: <ErrorBoundary />,
-    children: [
-      { index: true, Component: DashboardPage },
+    Component: LandingPage,
+  },
+  {
+    path: "/register",
+    Component: LandingPage,
+  },
+  {
+    path: "/contact-us",
+    Component: ContactUsPage,
+  },
+  {
+    path: "/privacy-policy",
+    Component: PrivacyPolicyPage,
+  },
+  {
+    path: "/terms-of-service",
+    Component: TermsOfServicePage,
+  },
+  {
+    path: "/platform-owner",
+    Component: PlatformOwnerDashboardPage,
+  },
+  {
+    path: "/super-admin",
+    Component: PlatformOwnerDashboardPage,
+  },
+  {
+    path: "/workspace/:slug",
+    Component: WorkspacePage,
+    children: [{
+      Component: DashboardLayout,
+      errorElement: <ErrorBoundary />,
+      children: [
+      { path: "dashboard", Component: DashboardPage },
       
       // Dashboard & Analytics
       { path: "analytics", Component: AnalyticsPage },
@@ -157,6 +201,7 @@ export const router = createBrowserRouter([
       { path: "leads", Component: LeadsPage },
       { path: "assigned-leads", Component: LeadsPage },
       { path: "leads/:id", Component: LeadDetailsPage },
+      { path: "ai-calling", Component: AICallingPage },
       { path: "pipeline", Component: PipelinePage },
       { path: "visa-panel", Component: VisaPanelPage },
       { path: "payments", Component: PaymentsPage },
@@ -189,7 +234,8 @@ export const router = createBrowserRouter([
       { path: "queue", Component: QueuePage },
       { path: "kt-docs", Component: DocumentsPage },
       { path: "support", Component: SettingsPage },
-    ],
+      ],
+    }],
   },
   {
     path: "/student",
@@ -294,5 +340,10 @@ export const router = createBrowserRouter([
       { path: "support", Component: SettingsPage },
     ],
   },
-]);
+  {
+    path: "/:legacyPath/*",
+    Component: WorkspacePathRedirect,
+  },
+];
 
+export const router = createBrowserRouter([{ Component: MaintenanceGate, children: appRoutes }]);

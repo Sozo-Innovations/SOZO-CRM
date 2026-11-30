@@ -6,7 +6,9 @@ import { adminApi, userApi } from "../../lib/api";
 const getImageUrl = (path: string) => {
   if (!path) return '';
   if (path.startsWith('http')) return path;
-  return `${import.meta.env.VITE_API_URL || 'http://localhost:4000'}${path}`;
+  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const serverOrigin = apiUrl.replace(/\/api(?:\/v\d+)?\/?$/, '');
+  return `${serverOrigin}${path.startsWith('/') ? path : `/${path}`}`;
 };
 
 export function AgentDetailsPage() {

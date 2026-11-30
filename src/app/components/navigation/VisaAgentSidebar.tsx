@@ -21,7 +21,7 @@ const visaAgentNavGroups = [
     group: "Operations",
     items: [
       {
-        path: "/",
+        path: "/visa-agent",
         label: "Dashboard",
         icon: LayoutDashboard,
       },
@@ -314,7 +314,7 @@ export function VisaAgentSidebar() {
 
                   <NavLink
                     to={item.path}
-                    end={item.path === "/"}
+                    end={item.path === "/visa-agent"}
                     className={({ isActive }) =>
                       `
                         group

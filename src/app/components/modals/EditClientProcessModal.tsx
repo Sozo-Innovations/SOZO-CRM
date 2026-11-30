@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X, Save, Loader2 } from "lucide-react";
 import { visaAgentApi } from "../../../lib/api";
 import { toast } from "sonner";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface EditClientProcessModalProps {
    isOpen: boolean;
@@ -69,7 +70,7 @@ export function EditClientProcessModal({ isOpen, onClose, client, onSuccess }: E
                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                      <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Country</label>
-                     <input
+                     <SmoothInput
                         type="text"
                         value={formData.country}
                         onChange={e => setFormData({ ...formData, country: e.target.value })}
@@ -78,7 +79,7 @@ export function EditClientProcessModal({ isOpen, onClose, client, onSuccess }: E
                   </div>
                   <div className="space-y-2">
                      <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Visa Type</label>
-                     <input
+                     <SmoothInput
                         type="text"
                         value={formData.visaType}
                         onChange={e => setFormData({ ...formData, visaType: e.target.value })}
@@ -88,7 +89,7 @@ export function EditClientProcessModal({ isOpen, onClose, client, onSuccess }: E
                </div>
                <div className="space-y-2">
                   <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Location Priority</label>
-                  <input
+                  <SmoothInput
                      type="text"
                      value={formData.locationPriority}
                      onChange={e => setFormData({ ...formData, locationPriority: e.target.value })}
@@ -98,7 +99,7 @@ export function EditClientProcessModal({ isOpen, onClose, client, onSuccess }: E
                </div>
                <div className="space-y-2">
                   <label className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest ml-1">Cut-off Dates</label>
-                  <input
+                  <SmoothInput
                      type="text"
                      value={formData.cutOffDates}
                      onChange={e => setFormData({ ...formData, cutOffDates: e.target.value })}

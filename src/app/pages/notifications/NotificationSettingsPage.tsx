@@ -3,6 +3,7 @@ import { notificationApi } from "../../../lib/api";
 import { Bell, Mail, Smartphone, MessageCircle, Moon, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { PushNotificationToggle } from "../../components/notifications/PushNotificationToggle";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export default function NotificationSettingsPage() {
   const [prefs, setPrefs] = useState<any>(null);
@@ -101,7 +102,7 @@ export default function NotificationSettingsPage() {
             <div className="grid grid-cols-2 gap-4 pl-14">
               <div>
                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1.5">Start Time</label>
-                <input 
+                <SmoothInput 
                   type="time" 
                   value={prefs.quietHoursStart} 
                   onChange={(e) => setPrefs({...prefs, quietHoursStart: e.target.value})}
@@ -110,7 +111,7 @@ export default function NotificationSettingsPage() {
               </div>
               <div>
                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1.5">End Time</label>
-                 <input 
+                 <SmoothInput 
                   type="time" 
                   value={prefs.quietHoursEnd} 
                   onChange={(e) => setPrefs({...prefs, quietHoursEnd: e.target.value})}

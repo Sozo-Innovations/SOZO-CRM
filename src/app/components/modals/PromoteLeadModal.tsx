@@ -1,6 +1,7 @@
 import { X, Loader2, ArrowUpRight, Copy, CheckCircle2, ShieldCheck } from "lucide-react";
 import { useState, useEffect } from "react";
 import { leadApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface PromoteLeadModalProps {
   isOpen: boolean;
@@ -173,7 +174,7 @@ export function PromoteLeadModal({ isOpen, lead, onClose, onSuccess }: PromoteLe
 
             <div>
               <label className="block text-sm font-medium text-[#111827] mb-2">Target Country</label>
-              <input
+              <SmoothInput
                 type="text"
                 value={formData.country}
                 onChange={(e) => setFormData({ ...formData, country: e.target.value })}
@@ -184,7 +185,7 @@ export function PromoteLeadModal({ isOpen, lead, onClose, onSuccess }: PromoteLe
 
             <div>
               <label className="block text-sm font-medium text-[#111827] mb-2">Budget Range *</label>
-              <input
+              <SmoothInput
                 type="text"
                 required
                 value={formData.budgetRange}
@@ -196,7 +197,7 @@ export function PromoteLeadModal({ isOpen, lead, onClose, onSuccess }: PromoteLe
 
             <div>
               <label className="block text-sm font-medium text-[#111827] mb-2">Academic Percentage / GPA *</label>
-              <input
+              <SmoothInput
                 type="text"
                 required
                 value={formData.percentage}

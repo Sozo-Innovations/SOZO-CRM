@@ -1,6 +1,9 @@
-import { X, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ChevronDown, Loader2, X } from "lucide-react";
 import { leadApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AddLeadModalProps {
   isOpen: boolean;
@@ -8,216 +11,184 @@ interface AddLeadModalProps {
   onSuccess?: () => void;
 }
 
+const emptyForm = { name: "", email: "", phone: "", country: "", interest: "", course: "", source: "", notes: "" };
+
+const countries = ["USA", "Canada", "UK", "Australia", "Ireland", "India", "China"];
+const studyLevels = ["Bachelors", "Masters", "MBA", "PhD"];
+const sources = ["Website", "Facebook Ads", "Google Ads", "Instagram", "LinkedIn", "Referral", "Walk-in"];
+
+const fieldClass =
+  "mt-2 block w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3.5 text-[15px] font-normal text-[var(--ink)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10";
+
+function SelectField({ label, value, onChange, placeholder, options }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; options: string[] }) {
+  return (
+    <label className="block text-sm font-semibold">
+      {label}
+      <div className="relative">
+        <select value={value} onChange={(e) => onChange(e.target.value)} className={`${fieldClass} appearance-none pr-11 ${value ? "" : "text-slate-400"}`}>
+          <option value="">{placeholder}</option>
+          {options.map((o) => (
+            <option key={o} value={o} className="text-[var(--ink)]">{o}</option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" />
+      </div>
+    </label>
+  );
+}
+
 export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) {
+  const reduceMotion = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    country: "",
-    interest: "",
-    course: "",
-    source: "",
-    notes: "",
-  });
+  const [formData, setFormData] = useState(emptyForm);
 
-  if (!isOpen) return null;
+  const set = (key: keyof typeof emptyForm, value: string) => setFormData((current) => ({ ...current, [key]: value }));
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleClose = () => {
+    if (loading) return;
+    setError("");
+    onClose();
+  };
+
+  // Escape closes the dialog
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isOpen, loading]);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
 
     try {
       await leadApi.createLead({
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
         country: formData.country,
         interest: formData.interest,
-        course: formData.course,
+        course: formData.course.trim(),
         source: formData.source,
-        notes: formData.notes
+        notes: formData.notes.trim(),
       });
-      
-      setFormData({
-        name: "", email: "", phone: "", country: "", interest: "", course: "", source: "", notes: ""
-      });
+
+      setFormData(emptyForm);
       if (onSuccess) onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err.message || "Failed to create lead.");
+      setError(err.message || "We couldn't add this lead. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-[#E5E7EB] p-4 sm:p-6 flex items-center justify-between">
-          <h2 className="text-lg sm:text-xl font-semibold text-[#111827]">Add New Lead</h2>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-[#F3F4F6] rounded-lg transition-colors"
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="add-lead"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto overscroll-contain bg-[var(--ink)]/55 p-3 backdrop-blur-sm sm:p-5"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) handleClose();
+          }}
+        >
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-lead-title"
+            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: "easeOut" }}
+            className="gx-app my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] bg-white text-[var(--ink)] shadow-2xl sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-[28px]"
           >
-            <X className="w-5 h-5 text-[#6B7280]" />
-          </button>
-        </div>
+            <style>{`
+              @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+              .gx-app { --ink:#14213D; --ink-soft:#4B5566; --paper:#F7F4EE; --line:#E4DED3; --teal:#0F766E; --teal-tint:#E3F1EE; --amber:#F2B544; font-family:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif; }
+              .gx-display { font-family:'Fraunces',Georgia,serif; letter-spacing:-0.025em; }
+              .gx-app :focus-visible { outline:3px solid var(--teal); outline-offset:2px; border-radius:8px; }
+            `}</style>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-          {error && (
-            <div className="mb-4 p-4 bg-red-50 text-red-700 text-sm rounded-lg border border-red-100">
-              {error}
+            <div className="relative shrink-0 overflow-hidden bg-[var(--ink)] px-6 py-6 text-white sm:px-8">
+              <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[var(--teal)]/35 blur-3xl" />
+              <button type="button" onClick={handleClose} disabled={loading} aria-label="Close" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+              <h2 id="add-lead-title" className="gx-display relative pr-10 text-3xl font-medium">Add new lead</h2>
+              <p className="relative mt-2 text-sm leading-6 text-white/70">Capture an enquiry so your team can follow up.</p>
             </div>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">
-                Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="Enter full name"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">
-                Email
-              </label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="email@example.com"
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">
-                Phone *
-              </label>
-              <input
-                type="tel"
-                required
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="+1 234-567-8900"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">
-                Country
-              </label>
-              <select
-                value={formData.country}
-                onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-              >
-                <option value="">Select country</option>
-                <option value="USA">USA</option>
-                <option value="Canada">Canada</option>
-                <option value="UK">UK</option>
-                <option value="Australia">Australia</option>
-                <option value="Ireland">Ireland</option>
-                <option value="India">India</option>
-                <option value="China">China</option>
-              </select>
-            </div>
-          </div>
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-6 sm:px-8 sm:py-7">
+                {error && (
+                  <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {error}
+                  </p>
+                )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">
-                Interest Level
-              </label>
-              <select
-                value={formData.interest}
-                onChange={(e) => setFormData({ ...formData, interest: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-              >
-                <option value="">Select interest</option>
-                <option value="Bachelors">Bachelors</option>
-                <option value="Masters">Masters</option>
-                <option value="MBA">MBA</option>
-                <option value="PhD">PhD</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">
-                Course
-              </label>
-              <input
-                type="text"
-                value={formData.course}
-                onChange={(e) => setFormData({ ...formData, course: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="e.g., Computer Science"
-              />
-            </div>
-          </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">
+                    Full name <span className="text-rose-600">*</span>
+                    <SmoothInput type="text" required autoFocus autoComplete="off" value={formData.name} onChange={(e: any) => set("name", e.target.value)} className={fieldClass} placeholder="Full name" />
+                  </label>
+                  <label className="block text-sm font-semibold">
+                    Phone <span className="text-rose-600">*</span>
+                    <SmoothInput type="tel" required autoComplete="off" value={formData.phone} onChange={(e: any) => set("phone", e.target.value)} className={fieldClass} placeholder="+91 98765 43210" />
+                  </label>
+                </div>
 
-          <div>
-            <label className="block text-sm font-medium text-[#111827] mb-2">
-              Lead Source
-            </label>
-            <select
-              value={formData.source}
-              onChange={(e) => setFormData({ ...formData, source: e.target.value })}
-              className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-            >
-              <option value="">Select source</option>
-              <option value="Website">Website</option>
-              <option value="Facebook Ads">Facebook Ads</option>
-              <option value="Google Ads">Google Ads</option>
-              <option value="Instagram">Instagram</option>
-              <option value="LinkedIn">LinkedIn</option>
-              <option value="Referral">Referral</option>
-              <option value="Walk-in">Walk-in</option>
-            </select>
-          </div>
+                <label className="block text-sm font-semibold">
+                  Email
+                  <SmoothInput type="email" autoComplete="off" value={formData.email} onChange={(e: any) => set("email", e.target.value)} className={fieldClass} placeholder="name@example.com" />
+                </label>
 
-          <div>
-            <label className="block text-sm font-medium text-[#111827] mb-2">
-              Notes
-            </label>
-            <textarea
-              value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              rows={4}
-              className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5] resize-none"
-              placeholder="Add any additional notes..."
-            />
-          </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <SelectField label="Country" value={formData.country} onChange={(v) => set("country", v)} placeholder="Select country" options={countries} />
+                  <SelectField label="Study level" value={formData.interest} onChange={(v) => set("interest", v)} placeholder="Select level" options={studyLevels} />
+                </div>
 
-          <div className="flex gap-3 pt-4 border-t border-[#E5E7EB]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm font-medium text-[#111827] hover:bg-[#F8FAFC] transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 flex justify-center items-center gap-2 px-4 py-2.5 bg-[#4F46E5] text-white rounded-lg text-sm font-medium hover:bg-[#4338CA] transition-colors disabled:opacity-70"
-            >
-              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {loading ? "Adding..." : "Add Lead"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">
+                    Course
+                    <SmoothInput type="text" value={formData.course} onChange={(e: any) => set("course", e.target.value)} className={fieldClass} placeholder="e.g. Computer Science" />
+                  </label>
+                  <SelectField label="Lead source" value={formData.source} onChange={(v) => set("source", v)} placeholder="Select source" options={sources} />
+                </div>
+
+                <label className="block text-sm font-semibold">
+                  Notes
+                  <textarea value={formData.notes} onChange={(e) => set("notes", e.target.value)} rows={3} className={`${fieldClass} resize-none`} placeholder="Anything your team should know" />
+                </label>
+              </div>
+
+              <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-[var(--line)] px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
+                <button type="button" onClick={handleClose} disabled={loading} className="min-h-11 rounded-xl px-5 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--paper)]">
+                  Cancel
+                </button>
+                <button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--teal)] px-6 font-semibold text-white transition hover:bg-[#0B5C56] disabled:cursor-wait disabled:opacity-60">
+                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {loading ? "Adding…" : "Add lead"}
+                </button>
+              </div>
+            </form>
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
   );
 }

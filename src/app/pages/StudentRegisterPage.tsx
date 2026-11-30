@@ -1,6 +1,7 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router";
-import { 
+import {
   GraduationCap, 
   MapPin, 
   Mail, 
@@ -138,7 +139,7 @@ export function StudentRegisterPage() {
                 <div className="space-y-4">
                   <div className="relative group">
                     <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="fullName"
                       required
@@ -150,7 +151,7 @@ export function StudentRegisterPage() {
                   </div>
                   <div className="relative group">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="email" 
                       name="email"
                       required
@@ -162,7 +163,7 @@ export function StudentRegisterPage() {
                   </div>
                   <div className="relative group">
                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="tel" 
                       name="phone"
                       required
@@ -181,7 +182,7 @@ export function StudentRegisterPage() {
                 <div className="space-y-4">
                   <div className="relative group">
                     <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="interestedCountry"
                       required
@@ -193,7 +194,7 @@ export function StudentRegisterPage() {
                   </div>
                   <div className="relative group">
                     <GraduationCap className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                    <input 
+                    <SmoothInput 
                       type="text" 
                       name="interestedProgram"
                       required

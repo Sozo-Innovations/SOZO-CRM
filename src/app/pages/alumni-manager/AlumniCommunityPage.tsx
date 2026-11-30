@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { MessageSquare, Calendar, Target, Award, Users, Plus, Loader2, X, Edit2 } from "lucide-react";
 import { toast } from "sonner";
 import { alumniManagerApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniCommunityPage() {
   const [loading, setLoading] = useState(false);
@@ -238,7 +239,7 @@ export function AlumniCommunityPage() {
             <form onSubmit={handleCreateAnnouncement} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="announcement-title" className="block text-sm font-bold text-slate-700">Title</label>
-                <input
+                <SmoothInput
                   id="announcement-title"
                   value={announcementForm.title}
                   onChange={(event) => setAnnouncementForm({ ...announcementForm, title: event.target.value })}
@@ -261,7 +262,7 @@ export function AlumniCommunityPage() {
               </div>
               <div>
                 <label htmlFor="announcement-banner" className="block text-sm font-bold text-slate-700">Banner URL <span className="font-medium text-slate-400">(optional)</span></label>
-                <input
+                <SmoothInput
                   id="announcement-banner"
                   type="url"
                   value={announcementForm.banner}
@@ -273,7 +274,7 @@ export function AlumniCommunityPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="announcement-place" className="block text-sm font-bold text-slate-700">Place <span className="font-medium text-slate-400">(optional)</span></label>
-                  <input
+                  <SmoothInput
                     id="announcement-place"
                     value={announcementForm.place}
                     onChange={(event) => setAnnouncementForm({ ...announcementForm, place: event.target.value })}
@@ -283,7 +284,7 @@ export function AlumniCommunityPage() {
                 </div>
                 <div>
                   <label htmlFor="announcement-date" className="block text-sm font-bold text-slate-700">Date <span className="font-medium text-slate-400">(optional)</span></label>
-                  <input
+                  <SmoothInput
                     id="announcement-date"
                     type="datetime-local"
                     value={announcementForm.date}

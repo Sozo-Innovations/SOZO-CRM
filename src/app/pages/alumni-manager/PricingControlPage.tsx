@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { DollarSign, Tag, TrendingUp, TrendingDown, Save, Loader2, Info } from "lucide-react";
 import { alumniManagerApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function PricingControlPage() {
   const [loading, setLoading] = useState(false);
@@ -108,7 +109,7 @@ export function PricingControlPage() {
                   <div className="flex flex-col items-end">
                     <div className="relative">
                       <DollarSign className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input 
+                      <SmoothInput 
                         type="number" 
                         value={item.currentPrice}
                         onChange={(e) => handlePriceChange(item.id, Number(e.target.value))}

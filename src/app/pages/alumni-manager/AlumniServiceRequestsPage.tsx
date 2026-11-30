@@ -1,6 +1,37 @@
 import { useState, useEffect } from "react";
 import { Briefcase, Search, Loader2, CheckCircle2, XCircle, DollarSign, Link as LinkIcon } from "lucide-react";
 import { alumniManagerApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
+
+const getSearchableText = (value: unknown): string => {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (!value || typeof value !== "object") return "";
+
+  const record = value as Record<string, unknown>;
+  return [record.name, record.fullName, record.email, record.gxId, record.id, record._id]
+    .filter((part): part is string | number => typeof part === "string" || typeof part === "number")
+    .map(String)
+    .join(" ");
+};
+
+const getStudentDisplayName = (student: unknown): string => {
+  if (typeof student === "string" || typeof student === "number") return String(student);
+  if (!student || typeof student !== "object") return "Unknown student";
+
+  const record = student as Record<string, unknown>;
+  const name = record.name ?? record.fullName;
+  if (typeof name === "string" || typeof name === "number") return String(name);
+  return getSearchableText(student) || "Unknown student";
+};
+
+const getPersonDisplayName = (person: unknown): string => {
+  if (typeof person === "string" || typeof person === "number") return String(person);
+  if (!person || typeof person !== "object") return "Unassigned";
+
+  const record = person as Record<string, unknown>;
+  const name = record.name ?? record.fullName ?? record.email;
+  return typeof name === "string" || typeof name === "number" ? String(name) : "Unassigned";
+};
 
 export function AlumniServiceRequestsPage() {
   const [loading, setLoading] = useState(true);
@@ -120,20 +151,20 @@ export function AlumniServiceRequestsPage() {
     }
   };
 
+  const normalizedSearchQuery = searchQuery.toLowerCase();
   const filteredRequests = requests.filter(r =>
-    (r.student || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (r.type || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (r.id || "").toLowerCase().includes(searchQuery.toLowerCase())
+    [r.student, r.type, r.id]
+      .some(value => getSearchableText(value).toLowerCase().includes(normalizedSearchQuery))
   );
 
   const filteredPending = pendingServices.filter(s =>
-    (s.serviceType || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (s.alumniId?.name || "").toLowerCase().includes(searchQuery.toLowerCase())
+    getSearchableText(s.serviceType).toLowerCase().includes(normalizedSearchQuery) ||
+    getSearchableText(s.alumniId).toLowerCase().includes(normalizedSearchQuery)
   );
 
   const filteredAllServices = allServices.filter(s =>
-    (s.serviceType || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (s.alumniId?.name || "").toLowerCase().includes(searchQuery.toLowerCase())
+    getSearchableText(s.serviceType).toLowerCase().includes(normalizedSearchQuery) ||
+    getSearchableText(s.alumniId).toLowerCase().includes(normalizedSearchQuery)
   );
 
   return (
@@ -164,7 +195,7 @@ export function AlumniServiceRequestsPage() {
 
           <div className="relative w-full max-w-sm">
             <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
+            <SmoothInput
               type="text"
               placeholder="Search..."
               value={searchQuery}
@@ -195,10 +226,10 @@ export function AlumniServiceRequestsPage() {
                 {filteredRequests.map((srv, i) => (
                   <tr key={i} className="border-b border-slate-50 hover:bg-slate-50 transition-colors group">
                     <td className="p-4 text-sm font-bold text-slate-500">{srv.id}</td>
-                    <td className="p-4 text-sm font-black text-slate-900">{srv.type}</td>
+                    <td className="p-4 text-sm font-black text-slate-900">{getSearchableText(srv.type) || "Service request"}</td>
                     <td className="p-4">
-                      <p className="text-sm font-bold text-slate-700">{srv.student}</p>
-                      <p className="text-xs font-medium text-teal-600 flex items-center gap-1 mt-0.5"><LinkIcon className="w-3 h-3" /> {srv.alumni || "Unassigned"}</p>
+                      <p className="text-sm font-bold text-slate-700">{getStudentDisplayName(srv.student)}</p>
+                      <p className="text-xs font-medium text-teal-600 flex items-center gap-1 mt-0.5"><LinkIcon className="w-3 h-3" /> {getPersonDisplayName(srv.alumni)}</p>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">
@@ -267,7 +298,7 @@ export function AlumniServiceRequestsPage() {
                       <p className="text-sm font-black text-slate-900">{srv.alumniId?.name}</p>
                       <p className="text-xs font-medium text-slate-500">{srv.alumniId?.gxId}</p>
                     </td>
-                    <td className="p-4 text-sm font-black text-slate-900">{srv.serviceType}</td>
+                    <td className="p-4 text-sm font-black text-slate-900">{getSearchableText(srv.serviceType) || "Service"}</td>
                     <td className="p-4 text-sm font-black text-violet-600">₹{srv.price}</td>
                     <td className="p-4 text-sm text-slate-500 max-w-xs truncate">{srv.description}</td>
                     <td className="p-4 text-right">
@@ -309,7 +340,7 @@ export function AlumniServiceRequestsPage() {
                       <p className="text-sm font-black text-slate-900">{srv.alumniId?.name}</p>
                       <p className="text-xs font-medium text-slate-500">{srv.alumniId?.gxId}</p>
                     </td>
-                    <td className="p-4 text-sm font-black text-slate-900">{srv.serviceType}</td>
+                    <td className="p-4 text-sm font-black text-slate-900">{getSearchableText(srv.serviceType) || "Service"}</td>
                     <td className="p-4 text-sm font-black text-violet-600">₹{srv.price}</td>
                     <td className="p-4">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${srv.status === 'Accepted' || srv.status === 'Active' ? 'bg-green-100 text-green-700' :

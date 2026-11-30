@@ -45,20 +45,28 @@ function parseBodyForLog(body: any) {
   }
 }
 
+function redactSensitive(value: any): any {
+  if (Array.isArray(value)) return value.map(redactSensitive);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) =>
+    /password|token|secret|api.?key|otp|authorization.?code|^code$/i.test(key) ? [key, '[REDACTED]'] : [key, redactSensitive(item)]
+  ));
+}
+
 const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
   const method = (options.method || 'GET').toUpperCase();
   const shortUrl = url.replace(BASE_URL, '');
   const startTime = performance.now();
 
   // Log request (group is open so it's immediately visible)
-  const requestBody = parseBodyForLog(options.body);
+  const requestBody = redactSensitive(parseBodyForLog(options.body));
   const defaultHeaders = getHeaders();
   const requestHeaders = {
     ...(defaultHeaders as Record<string, string>),
     ...(options.headers ? (options.headers as Record<string, string>) : {})
   };
   console.group(`%c[API] ➤ ${method} ${shortUrl}`, 'color: #6c8ebf; font-weight: bold;');
-  console.log('%c📤 Headers:', 'color: #f59e0b; font-weight: bold;', requestHeaders);
+  console.log('%c📤 Headers:', 'color: #f59e0b; font-weight: bold;', maskAuth(requestHeaders));
   if (requestBody !== null) {
     console.log('%c📤 Sending:', 'color: #a78bfa; font-weight: bold;', requestBody);
   } else {
@@ -81,7 +89,7 @@ const apiFetch = async (url: string, options: RequestInit = {}): Promise<Respons
         `%c[API] ${isOk ? '✔' : '✖'} ${method} ${shortUrl} → ${response.status} (${duration}ms)`,
         style
       );
-      console.log('%c📥 Received:', 'color: #34d399; font-weight: bold;', data);
+      console.log('%c📥 Received:', 'color: #34d399; font-weight: bold;', redactSensitive(data));
       console.groupEnd();
     }).catch(() => {
       console.log(
@@ -208,7 +216,7 @@ export const authApi = {
     return handleResponse(res);
   },
 
-  login: async (data: { gxId?: string; email?: string; password: string }) => {
+  login: async (data: { gxId?: string; email?: string; password: string; consultancyShortCode?: string; workspaceSlug?: string }) => {
     const res = await apiFetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -289,7 +297,7 @@ export const authApi = {
    * Force logout from all devices using credentials (no auth token required).
    * Called from the login page when the user sees the "already logged in" message.
    */
-  forceLogout: async (data: { identifier: string; password: string }) => {
+  forceLogout: async (data: { identifier: string; password: string; workspaceSlug?: string; consultancyShortCode?: string }) => {
     const res = await apiFetch(`${BASE_URL}/auth/force-logout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -297,6 +305,118 @@ export const authApi = {
     });
     return handleResponse(res);
   },
+};
+
+export const onboardingApi = {
+  createWorkspace: async (data: Record<string, string>) => {
+    // This response contains a one-time temporary password; bypass the generic
+    // API logger so credentials are never written to the browser console.
+    const res = await fetch(`${BASE_URL}/auth/onboarding`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.message || `Request failed with status ${res.status}`);
+    return result;
+  },
+};
+
+export const workspaceApi = {
+  getPublicConfig: async (slug: string) => {
+    const res = await apiFetch(`${BASE_URL}/workspaces/${encodeURIComponent(slug)}`);
+    return handleResponse(res);
+  },
+  verifyMembership: async (slug: string) => {
+    const res = await apiFetch(`${BASE_URL}/workspaces/${encodeURIComponent(slug)}/membership`, { headers: getHeaders() });
+    const result: any = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const error: any = new Error(result.message || `Request failed with status ${res.status}`);
+      error.status = res.status;
+      error.code = result.code;
+      throw error;
+    }
+    return result;
+  },
+};
+
+export const workspaceSubscriptionApi = {
+  getPublicPlans: async () => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace-plans`, { method: 'GET' });
+    return handleResponse(res);
+  },
+  getOverview: async () => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace`, {
+      method: 'GET',
+      headers: getHeaders(),
+    });
+    return handleResponse(res);
+  },
+  createOrder: async (plan: string) => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace/order`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ plan }),
+    });
+    return handleResponse(res);
+  },
+  verifyPayment: async (data: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace/verify`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+  recordFailure: async (razorpayOrderId: string, failure: { paymentId?: string; code?: string; description?: string; reason?: string; source?: string; step?: string }) => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace/failure`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ razorpayOrderId, failure }),
+    });
+    return handleResponse(res);
+  },
+  getInvoice: async (paymentId: string): Promise<Blob> => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace/${encodeURIComponent(paymentId)}/invoice`, {
+      method: 'GET',
+      headers: getHeaders(),
+    });
+    if (!res.ok) await handleResponse(res);
+    return res.blob();
+  },
+  saveGstin: async (gstin: string, billingAddress = "") => {
+    const res = await apiFetch(`${BASE_URL}/subscriptions/workspace/gstin`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ gstin, billingAddress }),
+    });
+    return handleResponse(res);
+  },
+};
+
+export const publicPlatformApi = {
+  getMaintenanceStatus: async () => {
+    const res = await apiFetch(`${BASE_URL}/platform/maintenance-status`, { method: "GET" });
+    return handleResponse(res);
+  },
+  submitContact: async (data: { name: string; email: string; phone?: string; company?: string; subject: string; message: string; website?: string }) => {
+    const res = await apiFetch(`${BASE_URL}/admin/contact`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) });
+    return handleResponse(res);
+  },
+};
+
+export const aiCallingApi = {
+  getSettings: async () => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/settings`, { method: "GET", headers: getHeaders() })),
+  getWaitlistStatus: async () => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/waitlist`, { method: "GET", headers: getHeaders() })),
+  joinWaitlist: async () => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/waitlist`, { method: "POST", headers: getHeaders(), body: JSON.stringify({}) })),
+  saveSetup: async (data: { businessNature: string; conversationStyle: string; providerName: "managed" | "external"; phoneNumber: string; numberReady: boolean; profileId: string; monthlyBudget: number }) => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/setup`, { method: "PUT", headers: getHeaders(), body: JSON.stringify(data) })),
+  createWalletOrder: async (amount: number) => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/wallet/orders`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ amount }) })),
+  verifyWalletPayment: async (data: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/wallet/verify`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) })),
+  listBatches: async () => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/batches`, { method: "GET", headers: getHeaders() })),
+  queueBatch: async (data: { leadIds: string[]; profileId: string; script: string; consentConfirmed: boolean }) => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/batches`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) })),
+  listCalls: async () => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/calls`, { method: "GET", headers: getHeaders() })),
+  callLead: async (leadId: string, data: { profileId: string; script: string; consentConfirmed: boolean }) => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/calls/${encodeURIComponent(leadId)}`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) })),
+  scheduleLeadCall: async (data: { leadId: string; profileId: string; script: string; scheduledAt: string; consentConfirmed: boolean }) => handleResponse(await apiFetch(`${BASE_URL}/ai-calling/calls/schedule`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) })),
 };
 
 // ----------------------------------------------------
@@ -972,7 +1092,397 @@ export const configApi = {
 
 const ADMIN_BASE_URL = `${BASE_URL}/admin`;
 
+export interface SystemHealthResponse {
+  success: boolean;
+  status: string;
+  timestamp: string;
+  data: {
+    platform: {
+      status: string;
+      service: string;
+      environment: string;
+      nodeVersion: string;
+      uptimeSeconds: number;
+    };
+    adminApi: { status: string };
+    database: { status: string; latencyMs: number };
+    backgroundJobs: {
+      status: string;
+      notificationQueue: string;
+      scheduledJobsInitialized: boolean;
+      initializedAt: string;
+    };
+    paymentIntegration: {
+      status: string;
+      check: string;
+      provider: string;
+    };
+    messagingIntegration: {
+      status: string;
+      email: { status: string; check: string };
+      whatsapp: { status: string; check: string };
+      webPush: { status: string; check: string };
+    };
+    fileStorage: {
+      status: string;
+      check: string;
+      provider: string;
+    };
+  };
+}
+
+export interface PlatformDashboardResponse {
+  success: boolean;
+  timestamp: string;
+  data: {
+    metrics: {
+      totalConsultancies: number;
+      payingCustomers: number;
+      trials: number;
+      totalPlatformUsers: number;
+      mrr: number;
+      arr: number;
+      leads: number;
+      students: number;
+    };
+    growth: Array<{ month: string; newConsultancies: number; payingCustomers: number; saasRevenue: number }>;
+    customers: Array<{
+      consultancyId: string;
+      name: string;
+      shortCode: string;
+      plan: string;
+      mrr: number;
+      currency: string;
+      users: number;
+      activeUsers: number;
+      lastActivityAt: string | null;
+      health: string;
+      risk: string | null;
+      createdAt: string;
+    }>;
+    alerts: Array<{ consultancyId: string; consultancy: string; message: string; severity: string }>;
+    revenue: { saasMrr: number; currency: string; tenantProcessedVolume: number; tenantCurrency: string };
+    activity: Array<{ action: string; module: string; timestamp: string; consultancy: string }>;
+    definitions: { mrr: string; saasRevenue: string; tenantProcessedVolume: string; activity: string };
+  };
+}
+
+export interface PlatformConsultancyListItem {
+  consultancyId: string;
+  name: string;
+  shortCode: string;
+  slug: string;
+  slugUrl: string;
+  status: string;
+  subscriptionPlan: string | null;
+  subscriptionActivatedAt: string | null;
+  subscriptionDueDate: string | null;
+  totalUsers: number;
+  contactNumber: string | null;
+  adminEmail: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformConsultancyListResponse {
+  success: boolean;
+  data: PlatformConsultancyListItem[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+}
+
+export interface PlatformSignupItem extends PlatformConsultancyListItem {
+  requestedPlan?: string | null;
+  planRequestStatus?: string | null;
+  trialStatus?: "Active" | "Expired" | "No due date" | "Suspended" | null;
+  trialDaysRemaining?: number | null;
+  activeUsers?: number;
+  lastActivityAt?: string | null;
+  mrr?: number;
+  currency?: string;
+  customerStatus?: string;
+  risk?: string | null;
+}
+
+export interface PlatformSignupResponse {
+  success: boolean;
+  data: PlatformSignupItem[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+  windowDays?: number;
+}
+
+export interface PlatformInvoiceItem {
+  paymentId: string;
+  invoiceNumber: string;
+  consultancyId: string;
+  consultancyName: string;
+  workspaceCode: string;
+  userName: string;
+  email: string;
+  phone: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  paymentIdReference: string;
+  paidAt: string;
+  periodStartsAt: string | null;
+  periodEndsAt: string | null;
+  invoiceEmailStatus: "pending" | "sending" | "sent" | "failed";
+  invoiceEmailSentAt: string | null;
+  invoiceEmailError: string;
+}
+
+export interface PlatformInvoicesResponse {
+  success: boolean;
+  data: PlatformInvoiceItem[];
+  summary: { invoiceCount: number; paidRevenue: number; currency: string };
+  pagination: { page: number; limit: number; total: number; pages: number };
+}
+
 export const adminApi = {
+  workspaceIntegrations: {
+    get: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    update: async (integrations: Record<string, Record<string, string | number>>) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations`, { method: "PUT", headers: getHeaders(), body: JSON.stringify({ integrations }) });
+      return handleResponse(res);
+    },
+    startGoogleOAuth: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/email/google/start`, { method: "POST", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    startMetaEmbeddedSignup: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/whatsapp/meta/start`, { method: "POST", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    finishMetaEmbeddedSignup: async (data: { code: string; state: string; wabaId: string; phoneNumberId: string; businessId?: string; flowEvent: string; pin?: string }) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/whatsapp/meta/finish`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) });
+      return handleResponse(res);
+    },
+    simulateMetaSignup: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/whatsapp/meta/demo`, { method: "POST", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    finishGoogleOAuth: async (code: string, state: string) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/email/google/finish`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ code, state }) });
+      return handleResponse(res);
+    },
+    test: async (provider: "email" | "whatsapp") => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/${provider}/test`, { method: "POST", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    remove: async (provider: "email" | "whatsapp") => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/workspace-integrations/${provider}`, { method: "DELETE", headers: getHeaders() });
+      return handleResponse(res);
+    },
+  },
+  platformSignups: {
+    list: async (options: { page?: number; limit?: number; days?: number } = {}): Promise<PlatformSignupResponse> => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      if (options.days) query.set("days", String(options.days));
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-signups${suffix}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+  },
+  platformTrials: {
+    list: async (options: { page?: number; limit?: number } = {}): Promise<PlatformSignupResponse> => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-trials${suffix}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+  },
+  platformCustomers: {
+    list: async (segment: "active" | "inactive" | "suspended-churned", options: { page?: number; limit?: number } = {}): Promise<PlatformSignupResponse> => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-customers/${segment}${suffix}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+  },
+  consultancies: {
+    list: async (options: { page?: number; limit?: number; search?: string; status?: string } = {}): Promise<PlatformConsultancyListResponse> => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      if (options.search) query.set("search", options.search);
+      if (options.status) query.set("status", options.status);
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/consultancies${suffix}`, {
+        method: "GET",
+        headers: getHeaders(),
+      });
+      return handleResponse(res);
+    },
+  },
+  platformDashboard: {
+    get: async (options: { months?: number; customerLimit?: number } = {}): Promise<PlatformDashboardResponse> => {
+      const query = new URLSearchParams();
+      if (options.months) query.set("months", String(options.months));
+      if (options.customerLimit) query.set("customerLimit", String(options.customerLimit));
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-dashboard${suffix}`, {
+        method: "GET",
+        headers: getHeaders(),
+      });
+      return handleResponse(res);
+    },
+  },
+  platformInvoices: {
+    list: async (options: { page?: number; limit?: number; search?: string } = {}): Promise<PlatformInvoicesResponse> => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      if (options.search) query.set("search", options.search);
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-invoices${suffix}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    download: async (paymentId: string): Promise<Blob> => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-invoices/${encodeURIComponent(paymentId)}/download`, { method: "GET", headers: getHeaders() });
+      if (!res.ok) await handleResponse(res);
+      return res.blob();
+    },
+  },
+  platformSubscriptions: {
+    list: async (options: { page?: number; limit?: number; search?: string } = {}) => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      if (options.search) query.set("search", options.search);
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-subscriptions${suffix}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    listPlans: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-subscription-plans`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    updatePlan: async (name: string, price: number | null) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-subscription-plans/${encodeURIComponent(name)}`, {
+        method: "PATCH", headers: getHeaders(), body: JSON.stringify({ price }),
+      });
+      return handleResponse(res);
+    },
+  },
+  platformAICallProfiles: {
+    list: async (consultancyId?: string) => {
+      const query = consultancyId ? `?consultancyId=${encodeURIComponent(consultancyId)}` : "";
+      return handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-ai-calling/profiles${query}`, { method: "GET", headers: getHeaders() }));
+    },
+    create: async (data: Record<string, string>) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-ai-calling/profiles`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) })),
+    remove: async (profileId: string) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-ai-calling/profiles/${encodeURIComponent(profileId)}`, { method: "DELETE", headers: getHeaders() })),
+  },
+  platformFailedPayments: {
+    list: async (options: { page?: number; limit?: number; search?: string } = {}) => {
+      const query = new URLSearchParams();
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      if (options.search) query.set("search", options.search);
+      const suffix = query.size ? `?${query.toString()}` : "";
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-failed-payments${suffix}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+  },
+  platformIntegrations: {
+    list: async (channel: "email" | "whatsapp", options: { page?: number; limit?: number; search?: string } = {}) => {
+      const query = new URLSearchParams({ channel });
+      if (options.page) query.set("page", String(options.page));
+      if (options.limit) query.set("limit", String(options.limit));
+      if (options.search) query.set("search", options.search);
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-integrations?${query.toString()}`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+  },
+  platformInvoiceSettings: {
+    get: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-invoice-settings`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    update: async (settings: { companyName: string; cinNumber: string; gstinNumber: string; address: string; logoDataUrl: string; signatureDataUrl: string }) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-invoice-settings`, { method: "PUT", headers: getHeaders(), body: JSON.stringify(settings) });
+      return handleResponse(res);
+    },
+  },
+  platformMaintenance: {
+    get: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-maintenance`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    update: async (data: { enabled: boolean; message: string }) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-maintenance`, { method: "PUT", headers: getHeaders(), body: JSON.stringify(data) });
+      return handleResponse(res);
+    },
+  },
+  platformFeatureSettings: {
+    get: async () => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-feature-settings`, { method: "GET", headers: getHeaders() });
+      return handleResponse(res);
+    },
+    update: async (data: { flags?: Array<{ key: string; enabled: boolean }>; planLimits?: Array<{ plan: string; maxUsers: number | null }> }) => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/platform-feature-settings`, { method: "PUT", headers: getHeaders(), body: JSON.stringify(data) });
+      return handleResponse(res);
+    },
+  },
+  platformActivity: {
+    list: async (limit = 50) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-activity?limit=${limit}`, { method: "GET", headers: getHeaders() })),
+  },
+  platformBackgroundJobs: {
+    get: async () => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-background-jobs`, { method: "GET", headers: getHeaders() })),
+  },
+  platformApiLogs: {
+    list: async (options: { page?: number; limit?: number; status?: string; method?: string } = {}) => {
+      const query = new URLSearchParams();
+      Object.entries(options).forEach(([key, value]) => { if (value) query.set(key, String(value)); });
+      return handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-api-logs?${query.toString()}`, { method: "GET", headers: getHeaders() }));
+    },
+  },
+  platformAuditActivity: {
+    list: async (limit = 100) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-audit-activity?limit=${limit}`, { method: "GET", headers: getHeaders() })),
+  },
+  platformSessions: {
+    list: async (options: { page?: number; limit?: number; suspicious?: boolean } = {}) => {
+      const query = new URLSearchParams();
+      Object.entries(options).forEach(([key, value]) => { if (value !== undefined) query.set(key, String(value)); });
+      return handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-sessions?${query.toString()}`, { method: "GET", headers: getHeaders() }));
+    },
+  },
+  platformAdmins: {
+    list: async () => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-admins`, { method: "GET", headers: getHeaders() })),
+    update: async (userId: string, data: { isActive?: boolean; isLocked?: boolean }) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-admins/${encodeURIComponent(userId)}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify(data) })),
+  },
+  platformSaaSAnalytics: {
+    get: async (months = 12) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-saas-analytics?months=${months}`, { method: "GET", headers: getHeaders() })),
+  },
+  platformCrmAnalytics: {
+    get: async (months = 12) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-crm-analytics?months=${months}`, { method: "GET", headers: getHeaders() })),
+  },
+  platformSupportTickets: {
+    list: async (options: { page?: number; limit?: number; status?: string } = {}) => {
+      const query = new URLSearchParams();
+      Object.entries(options).forEach(([key, value]) => { if (value) query.set(key, String(value)); });
+      return handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-support-tickets?${query.toString()}`, { method: "GET", headers: getHeaders() }));
+    },
+    update: async (ticketId: string, data: { status?: string; priority?: string; response?: string }) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/platform-support-tickets/${encodeURIComponent(ticketId)}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify(data) })),
+    create: async (data: { subject: string; description: string; category?: "support" | "feature_request" }) => handleResponse(await apiFetch(`${ADMIN_BASE_URL}/support-tickets`, { method: "POST", headers: getHeaders(), body: JSON.stringify(data) })),
+  },
+  systemHealth: {
+    get: async (): Promise<SystemHealthResponse> => {
+      const res = await apiFetch(`${ADMIN_BASE_URL}/system-health`, {
+        method: "GET",
+        headers: getHeaders(),
+      });
+      return handleResponse(res);
+    },
+  },
   companyDocuments: {
     upload: async (data: FormData) => {
       const headers = getHeaders() as Record<string, string>;

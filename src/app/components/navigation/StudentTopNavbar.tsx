@@ -3,6 +3,7 @@ import { NotificationBell } from "../notifications/NotificationBell";
 import { Link } from "react-router";
 import { useState, useEffect } from "react";
 import { studentPortalApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface StudentTopNavbarProps {
   onMenuClick?: () => void;
@@ -41,7 +42,7 @@ export function StudentTopNavbar({ onMenuClick }: StudentTopNavbarProps) {
           <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
             <Search className="w-4 h-4 text-slate-400" />
           </div>
-          <input
+          <SmoothInput
             type="text"
             placeholder="Search for courses, universities, or help..."
             className="w-full pl-10 pr-12 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"

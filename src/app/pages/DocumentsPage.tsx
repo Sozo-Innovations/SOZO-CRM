@@ -1,99 +1,221 @@
-import { useState, useEffect } from "react";
-import { Search, FileText, CheckCircle, Clock, AlertCircle, Download, Loader2, Upload, X, Building2, User, File, Check, XCircle, MessageSquare, Trash2 } from "lucide-react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AlertCircle,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock,
+  Download,
+  File as FileIcon,
+  FileText,
+  Loader2,
+  MessageSquare,
+  Search,
+  Trash2,
+  Upload,
+  User,
+  X,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
 import { DocumentPreviewModal } from "../components/modals/DocumentPreviewModal";
 import { documentApi, adminApi } from "../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
+
+type Tab = "student" | "company";
+type DeleteTarget = { kind: Tab; id: string; name: string } | null;
+
+const fieldClass =
+  "mt-2 block w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-[15px] font-normal text-[var(--ink)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10";
+const ghostBtn = "min-h-11 rounded-xl px-5 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--paper)]";
+const primaryBtn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--teal)] px-6 text-sm font-semibold text-white transition hover:bg-[#0B5C56] disabled:cursor-wait disabled:opacity-60";
+const pillBtn = "inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ink)]/20 px-4 text-sm font-semibold transition hover:border-[var(--ink)]";
+const iconBtn = "grid h-9 w-9 place-items-center rounded-full text-[var(--ink-soft)] transition";
+
+const documentTypes = ["Passport", "Transcript", "Offer Letter", "Resume", "IELTS / TOEFL Scorecard", "Financial Proof", "LOR / SOP", "Other"];
+const companyTypes = ["General", "Policy", "Legal", "Marketing", "Training"];
+
+function statusMeta(status: string) {
+  if (status === "Approved") return { label: "Approved", Icon: CheckCircle2, cls: "bg-[var(--teal-tint)] text-[var(--teal)]" };
+  if (status === "Rejected") return { label: "Rejected", Icon: AlertCircle, cls: "bg-rose-50 text-rose-700" };
+  return { label: "Under review", Icon: Clock, cls: "bg-amber-50 text-amber-800" };
+}
+
+function initials(name?: string) {
+  return (name || "").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+}
+
+function formatDate(value?: string) {
+  if (!value) return "-";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "-" : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const { label, Icon, cls } = statusMeta(status);
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>
+      <Icon className="h-3.5 w-3.5" />
+      {label}
+    </span>
+  );
+}
+
+/* Shared dialog shell: navy header, Escape + backdrop close, same look as the landing page modal */
+function Dialog({ title, description, onClose, busy = false, children }: { title: string; description?: string; onClose: () => void; busy?: boolean; children: ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const titleId = useId();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[var(--ink)]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <motion.section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 12 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        className="my-auto w-full max-w-lg overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+      >
+        <div className="relative overflow-hidden bg-[var(--ink)] px-6 py-6 text-white sm:px-8">
+          <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[var(--teal)]/35 blur-3xl" />
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white">
+            <X className="h-5 w-5" />
+          </button>
+          <h2 id={titleId} className="gx-display relative pr-10 text-2xl font-medium sm:text-3xl">{title}</h2>
+          {description && <p className="relative mt-2 max-w-md text-sm leading-6 text-white/70">{description}</p>}
+        </div>
+        <div className="max-h-[70vh] overflow-y-auto px-6 py-6 sm:px-8 sm:py-7">{children}</div>
+      </motion.section>
+    </motion.div>
+  );
+}
+
+function ErrorNote({ message }: { message: string }) {
+  return message ? (
+    <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+      {message}
+    </p>
+  ) : null;
+}
+
+function FileDrop({ file, onChange, label }: { file: File | null; onChange: (f: File | null) => void; label: string }) {
+  return (
+    <div className="text-sm font-semibold">
+      {label}
+      <label className="relative mt-2 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--line)] bg-[var(--paper)]/50 px-4 py-6 text-center transition hover:border-[var(--teal)] focus-within:border-[var(--teal)] focus-within:ring-4 focus-within:ring-[var(--teal)]/10">
+        <input required type="file" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(e) => onChange(e.target.files?.[0] || null)} />
+        <Upload className="h-6 w-6 text-[var(--teal)]" />
+        <p className="mt-2 break-all text-sm font-medium text-[var(--ink)]">{file ? file.name : "Choose a file or drop it here"}</p>
+        {file && <p className="mt-1 text-xs font-normal text-[var(--ink-soft)]">{(file.size / 1024 / 1024).toFixed(2)} MB</p>}
+      </label>
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, text }: { icon: typeof FileText; title: string; text: string }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--teal-tint)] text-[var(--teal)]">
+        <Icon className="h-6 w-6" />
+      </span>
+      <h3 className="gx-display mt-5 text-2xl font-medium">{title}</h3>
+      <p className="mt-2 max-w-sm text-sm leading-6 text-[var(--ink-soft)]">{text}</p>
+    </div>
+  );
+}
 
 export function DocumentsPage() {
   const role = localStorage.getItem("userRole") || "ADMIN";
-  const [activeTab, setActiveTab] = useState<"student" | "company">("student");
+  const isAdmin = role === "ADMIN";
+  const [activeTab, setActiveTab] = useState<Tab>("student");
 
-  // Student docs state
+  // Student docs
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [previewDoc, setPreviewDoc] = useState<{ name: string; student: string } | null>(null);
   const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    total: 0,
-    underReview: 0,
-    approved: 0,
-    rejected: 0
-  });
 
-  // Review status modal state
+  // Review dialog
   const [reviewModal, setReviewModal] = useState<{ docId: string; status: "Approved" | "Rejected"; docName: string; studentName: string } | null>(null);
   const [reviewComments, setReviewComments] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState("");
 
-  // Company docs state
+  // Company docs
   const [companyDocs, setCompanyDocs] = useState<any[]>([]);
   const [loadingCompanyDocs, setLoadingCompanyDocs] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
-  
-  // Upload modal state
   const [file, setFile] = useState<File | null>(null);
   const [uploadData, setUploadData] = useState({ name: "", description: "", type: "General" });
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
-  // Student doc upload modal state (Admin / Staff)
+  // Student doc upload (admin)
   const [showStudentDocModal, setShowStudentDocModal] = useState(false);
   const [studentList, setStudentList] = useState<any[]>([]);
-  const [loadingStudents, setLoadingStudents] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [studentFile, setStudentFile] = useState<File | null>(null);
   const [studentDocData, setStudentDocData] = useState({ type: "Passport", name: "" });
   const [uploadingStudentDoc, setUploadingStudentDoc] = useState(false);
   const [studentDocError, setStudentDocError] = useState("");
-  const [studentDocSuccess, setStudentDocSuccess] = useState("");
+
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (activeTab === "student") {
-      fetchDocuments();
-      fetchStudentList();
-    } else {
-      fetchCompanyDocuments();
-    }
+    if (activeTab === "student") fetchDocuments();
+    else fetchCompanyDocuments();
   }, [activeTab]);
 
   const fetchStudentList = async () => {
-    setLoadingStudents(true);
     try {
       const res: any = await adminApi.students.list();
       const raw = res.data?.students || res.students || res.data || [];
       setStudentList(Array.isArray(raw) ? raw : []);
     } catch (err) {
       console.error("Failed to fetch student list", err);
-    } finally {
-      setLoadingStudents(false);
+      toast.error("We couldn't load the student list.");
     }
   };
 
   const fetchDocuments = async () => {
     setLoading(true);
     try {
-      const res = await documentApi.list();
+      const res: any = await documentApi.list();
       const rawDocs = res.data || res;
-      const mappedDocs = rawDocs.map((doc: any) => ({
-        id: doc._id || doc.id,
-        studentName: doc.student?.name || "Unknown",
-        documentType: doc.name || doc.type || "Document",
-        uploadedDate: doc.createdAt ? new Date(doc.createdAt).toISOString().split('T')[0] : "-",
-        status: doc.status || "Pending",
-        statusColor: doc.status === 'Approved' ? "bg-green-100 text-green-700" : doc.status === 'Rejected' ? "bg-red-100 text-red-700" : "bg-yellow-100 text-yellow-700",
-        icon: doc.status === 'Approved' ? CheckCircle : doc.status === 'Rejected' ? AlertCircle : Clock,
-        iconColor: doc.status === 'Approved' ? "text-green-600" : doc.status === 'Rejected' ? "text-red-600" : "text-yellow-600",
-      }));
-      setDocuments(mappedDocs);
-      setStats({
-        total: mappedDocs.length,
-        underReview: mappedDocs.filter((d: any) => d.status === 'Pending').length,
-        approved: mappedDocs.filter((d: any) => d.status === 'Approved').length,
-        rejected: mappedDocs.filter((d: any) => d.status === 'Rejected').length,
-      });
+      setDocuments(
+        rawDocs.map((doc: any) => ({
+          id: doc._id || doc.id,
+          studentName: doc.student?.name || "Unknown",
+          documentType: doc.name || doc.type || "Document",
+          uploadedDate: formatDate(doc.createdAt),
+          status: doc.status || "Pending",
+        })),
+      );
     } catch (err) {
       console.error("Failed to fetch documents:", err);
+      toast.error("We couldn't load documents. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -102,801 +224,550 @@ export function DocumentsPage() {
   const fetchCompanyDocuments = async () => {
     setLoadingCompanyDocs(true);
     try {
-      const res = await adminApi.companyDocuments.list();
-      setCompanyDocs(Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : []));
+      const res: any = await adminApi.companyDocuments.list();
+      setCompanyDocs(Array.isArray(res.data) ? res.data : Array.isArray(res) ? res : []);
     } catch (err) {
       console.error("Failed to fetch company documents:", err);
+      toast.error("We couldn't load company documents. Please try again.");
     } finally {
       setLoadingCompanyDocs(false);
     }
   };
 
-  const handleDeleteCompanyDocument = async (id: string, name: string) => {
-    if (!window.confirm(`Delete "${name}"? This action cannot be undone.`)) return;
+  // TODO: these two handlers were called but never defined in the original file. Wire them to your API.
+  const handleDownload = (name: string) => {
+    toast.info(`Download for "${name}" isn't connected yet.`);
+  };
+  const handleViewCompanyDoc = (id: string) => {
+    toast.info("Viewing company documents isn't connected yet.");
+    console.warn("handleViewCompanyDoc not implemented for", id);
+  };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await adminApi.companyDocuments.delete(id);
-      await fetchCompanyDocuments();
+      // Note: the original deleted student documents through companyDocuments.delete. Check that this is the right endpoint.
+      await adminApi.companyDocuments.delete(deleteTarget.id);
+      toast.success("Document deleted.");
+      setDeleteTarget(null);
+      if (deleteTarget.kind === "company") await fetchCompanyDocuments();
+      else await fetchDocuments();
     } catch (err: any) {
-      console.error("Failed to delete company document:", err);
-      window.alert(err.message || "Failed to delete document. Please try again.");
+      console.error("Failed to delete document:", err);
+      toast.error(err.message || "We couldn't delete this document. Please try again.");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleDeleteStudentDocument = async (id: string, name: string) => {
-    if (!window.confirm(`Delete "${name}"? This action cannot be undone.`)) return;
-
-    try {
-      await adminApi.companyDocuments.delete(id);
-      await fetchDocuments();
-    } catch (err: any) {
-      console.error("Failed to delete student document:", err);
-      window.alert(err.message || "Failed to delete document. Please try again.");
-    }
-  };
-
-  const handleUploadSubmit = async (e: React.FormEvent) => {
+  const handleUploadSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!file) {
-      setUploadError("Please select a file to upload.");
+      setUploadError("Choose a file to upload.");
       return;
     }
     setUploading(true);
     setUploadError("");
-    
     const formData = new FormData();
     formData.append("file", file);
     if (uploadData.name.trim()) formData.append("name", uploadData.name.trim());
     if (uploadData.description.trim()) formData.append("description", uploadData.description.trim());
     if (uploadData.type.trim()) formData.append("type", uploadData.type.trim());
-
     try {
       await adminApi.companyDocuments.upload(formData);
+      toast.success("Document uploaded.");
       setShowUploadModal(false);
       setFile(null);
       setUploadData({ name: "", description: "", type: "General" });
       fetchCompanyDocuments();
     } catch (err: any) {
       console.error("Failed to upload document", err);
-      setUploadError(err.message || "Failed to upload document. Please try again.");
+      setUploadError(err.message || "We couldn't upload this document. Please try again.");
     } finally {
       setUploading(false);
     }
   };
 
-  const handleStudentDocUploadSubmit = async (e: React.FormEvent) => {
+  const openStudentUpload = () => {
+    setStudentDocError("");
+    setStudentFile(null);
+    setSelectedStudentId("");
+    setStudentDocData({ type: "Passport", name: "" });
+    setShowStudentDocModal(true);
+    if (studentList.length === 0) fetchStudentList();
+  };
+
+  const handleStudentDocUploadSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!studentFile) {
-      setStudentDocError("Please select a file to upload.");
+    if (!selectedStudentId) {
+      setStudentDocError("Choose the student this document belongs to.");
       return;
     }
-    if (!selectedStudentId) {
-      setStudentDocError("Please select a target student.");
+    if (!studentFile) {
+      setStudentDocError("Choose a file to upload.");
       return;
     }
     setUploadingStudentDoc(true);
     setStudentDocError("");
-    setStudentDocSuccess("");
-
     const formData = new FormData();
     formData.append("file", studentFile);
     formData.append("studentId", selectedStudentId);
     formData.append("type", studentDocData.type);
-    if (studentDocData.name.trim()) {
-      formData.append("name", studentDocData.name.trim());
-    }
-
+    if (studentDocData.name.trim()) formData.append("name", studentDocData.name.trim());
     try {
       await documentApi.upload(formData);
-      setStudentDocSuccess("Document uploaded successfully!");
-      setStudentFile(null);
-      setStudentDocData({ type: "Passport", name: "" });
-      setSelectedStudentId("");
+      toast.success("Document uploaded.");
+      setShowStudentDocModal(false);
       fetchDocuments();
-      setTimeout(() => {
-        setShowStudentDocModal(false);
-        setStudentDocSuccess("");
-      }, 1200);
     } catch (err: any) {
       console.error("Failed to upload student document", err);
-      setStudentDocError(err.message || "Failed to upload document for student.");
+      setStudentDocError(err.message || "We couldn't upload this document. Please try again.");
     } finally {
       setUploadingStudentDoc(false);
     }
   };
 
-  const handleStatusSubmit = async (e: React.FormEvent) => {
+  const openReview = (doc: any, status: "Approved" | "Rejected") => {
+    setStatusError("");
+    setReviewComments("");
+    setReviewModal({ docId: doc.id, status, docName: doc.documentType, studentName: doc.studentName });
+  };
+
+  const handleStatusSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!reviewModal) return;
     setUpdatingStatus(true);
     setStatusError("");
-
     try {
-      await documentApi.updateStatus(reviewModal.docId, {
-        status: reviewModal.status,
-        comments: reviewComments.trim() || undefined,
-      });
+      await documentApi.updateStatus(reviewModal.docId, { status: reviewModal.status, comments: reviewComments.trim() || undefined });
+      toast.success(reviewModal.status === "Approved" ? "Document approved." : "Document rejected.");
       setReviewModal(null);
       setReviewComments("");
       fetchDocuments();
     } catch (err: any) {
       console.error("Failed to update document status", err);
-      setStatusError(err.message || "Failed to update document status.");
+      setStatusError(err.message || "We couldn't update this document. Please try again.");
     } finally {
       setUpdatingStatus(false);
     }
   };
 
-  const filteredDocuments = documents.filter(doc => {
-    const matchesSearch = doc.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         doc.documentType.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = filterStatus === "all" || doc.status.toLowerCase().replace(" ", "-") === filterStatus;
-    return matchesSearch && matchesFilter;
+  const stats = {
+    total: documents.length,
+    underReview: documents.filter((d) => d.status !== "Approved" && d.status !== "Rejected").length,
+    approved: documents.filter((d) => d.status === "Approved").length,
+    rejected: documents.filter((d) => d.status === "Rejected").length,
+  };
+
+  // The old filter compared "pending" with "under-review", so "Under review" never matched anything.
+  const filteredDocuments = documents.filter((doc) => {
+    const term = searchTerm.toLowerCase();
+    const matchesSearch = doc.studentName.toLowerCase().includes(term) || doc.documentType.toLowerCase().includes(term);
+    const bucket = doc.status === "Approved" ? "approved" : doc.status === "Rejected" ? "rejected" : "under-review";
+    return matchesSearch && (filterStatus === "all" || bucket === filterStatus);
   });
+  const isFiltering = searchTerm.trim() !== "" || filterStatus !== "all";
+
+  const statCards = [
+    { label: "Total documents", value: stats.total, icon: FileText },
+    { label: "Under review", value: stats.underReview, icon: Clock },
+    { label: "Approved", value: stats.approved, icon: CheckCircle2 },
+    { label: "Rejected", value: stats.rejected, icon: AlertCircle },
+  ];
+
+  const StudentActions = ({ doc }: { doc: any }) => (
+    <div className="flex items-center justify-end gap-1.5">
+      {isAdmin && (
+        <>
+          <button type="button" onClick={() => openReview(doc, "Approved")} aria-label={`Approve ${doc.documentType}`} title="Approve" className={`${iconBtn} hover:bg-[var(--teal-tint)] hover:text-[var(--teal)]`}>
+            <Check className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => openReview(doc, "Rejected")} aria-label={`Reject ${doc.documentType}`} title="Reject" className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600`}>
+            <XCircle className="h-4 w-4" />
+          </button>
+        </>
+      )}
+      <button type="button" onClick={() => setPreviewDoc({ name: doc.documentType, student: doc.studentName })} className={pillBtn}>
+        Preview
+      </button>
+      <button type="button" onClick={() => handleDownload(doc.documentType)} aria-label={`Download ${doc.documentType}`} title="Download" className={`${iconBtn} hover:bg-[var(--paper)] hover:text-[var(--ink)]`}>
+        <Download className="h-4 w-4" />
+      </button>
+      {isAdmin && (
+        <button type="button" onClick={() => setDeleteTarget({ kind: "student", id: doc.id, name: doc.documentType })} aria-label={`Delete ${doc.documentType}`} title="Delete" className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600`}>
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+
+  const CompanyActions = ({ doc }: { doc: any }) => {
+    const name = doc.name || doc.originalName || "this document";
+    return (
+      <div className="flex items-center justify-end gap-1.5">
+        <button type="button" onClick={() => handleViewCompanyDoc(doc._id || doc.id)} className={pillBtn}>
+          View
+        </button>
+        <button type="button" onClick={() => setDeleteTarget({ kind: "company", id: doc._id || doc.id, name })} aria-label={`Delete ${name}`} title="Delete" className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600`}>
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  };
+
+  const skeletonRows = (cols: number) =>
+    Array.from({ length: 4 }).map((_, row) => (
+      <tr key={`sk-${row}`}>
+        {Array.from({ length: cols }).map((_, cell) => (
+          <td key={cell} className="px-5 py-4">
+            <div className="h-4 w-3/5 animate-pulse rounded-full bg-[var(--paper)]" />
+          </td>
+        ))}
+      </tr>
+    ));
+
+  const th = "px-5 py-3.5 text-left text-xs font-semibold text-[var(--ink-soft)]";
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#111827] mb-1">Document Center</h1>
-          <p className="text-xs sm:text-sm text-[#6B7280]">Manage and review all system documents</p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          {role === "ADMIN" && (
-            <button
-              onClick={() => {
-                setStudentDocError("");
-                setStudentDocSuccess("");
-                setShowStudentDocModal(true);
-              }}
-              className="flex items-center gap-2 px-4 py-2 bg-[#4F46E5] text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-[#4338CA] transition-all shadow-sm"
-            >
-              <Upload className="w-4 h-4" />
-              Upload Student Document
-            </button>
-          )}
+    <div className="gx-app min-h-full bg-[var(--paper)] p-4 text-[var(--ink)] antialiased sm:p-6 lg:p-8">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+        .gx-app { --ink:#14213D; --ink-soft:#4B5566; --paper:#F7F4EE; --line:#E4DED3; --teal:#0F766E; --teal-tint:#E3F1EE; --amber:#F2B544; font-family:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif; }
+        .gx-display { font-family:'Fraunces',Georgia,serif; letter-spacing:-0.025em; }
+        .gx-app :focus-visible { outline:3px solid var(--teal); outline-offset:2px; border-radius:8px; }
+      `}</style>
 
-          <div className="flex bg-[#F1F5F9] p-1 rounded-xl">
-            <button
-              onClick={() => setActiveTab("student")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                activeTab === "student" ? "bg-white text-[#4F46E5] shadow-sm" : "text-[#64748B] hover:text-[#0F172A]"
-              }`}
-            >
-              <User className="w-4 h-4" />
-              Student Docs
-            </button>
-            {role === "ADMIN" && (
+      <div className="mx-auto max-w-7xl">
+        {/* Header */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 className="gx-display text-3xl font-medium sm:text-4xl">Documents</h1>
+            <p className="mt-2 text-[15px] text-[var(--ink-soft)]">Review student documents and manage your company files.</p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div role="tablist" aria-label="Document type" className="inline-flex rounded-full border border-[var(--line)] bg-white p-1">
+              {([["student", "Student docs", User], ...(isAdmin ? [["company", "Company docs", Building2]] : [])] as [Tab, string, typeof User][]).map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === key}
+                  onClick={() => setActiveTab(key)}
+                  className={`inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition ${activeTab === key ? "bg-[var(--ink)] text-white" : "text-[var(--ink-soft)] hover:text-[var(--ink)]"}`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {activeTab === "student" && isAdmin && (
+              <button type="button" onClick={openStudentUpload} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--teal)] px-6 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-[#0B5C56]">
+                <Upload className="h-4 w-4" />
+                Upload student document
+              </button>
+            )}
+            {activeTab === "company" && (
               <button
-                onClick={() => setActiveTab("company")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                  activeTab === "company" ? "bg-white text-[#4F46E5] shadow-sm" : "text-[#64748B] hover:text-[#0F172A]"
-                }`}
+                type="button"
+                onClick={() => {
+                  setUploadError("");
+                  setFile(null);
+                  setShowUploadModal(true);
+                }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--teal)] px-6 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:bg-[#0B5C56]"
               >
-                <Building2 className="w-4 h-4" />
-                Company Docs
+                <Upload className="h-4 w-4" />
+                Upload document
               </button>
             )}
           </div>
         </div>
+
+        {activeTab === "student" ? (
+          <>
+            {/* Stats */}
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {statCards.map(({ label, value, icon: Icon }) => (
+                <div key={label} className="rounded-2xl border border-[var(--line)] bg-white p-5">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--teal-tint)] text-[var(--teal)]">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <p className="gx-display mt-4 text-3xl font-medium">{value}</p>
+                  <p className="mt-1 text-sm text-[var(--ink-soft)]">{label}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Table card */}
+            <div className="mt-6 overflow-hidden rounded-3xl border border-[var(--line)] bg-white">
+              <div className="flex flex-col gap-3 border-b border-[var(--line)] p-4 sm:flex-row sm:items-center sm:p-5">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <SmoothInput
+                    type="text"
+                    placeholder="Search by student or document type"
+                    aria-label="Search documents"
+                    value={searchTerm}
+                    onChange={(e: any) => setSearchTerm(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--line)] bg-white py-3 pl-11 pr-4 text-[15px] text-[var(--ink)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10"
+                  />
+                </div>
+                <select
+                  aria-label="Filter by status"
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="min-h-11 rounded-xl border border-[var(--line)] bg-white px-4 text-sm font-medium outline-none transition hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10"
+                >
+                  <option value="all">All statuses</option>
+                  <option value="under-review">Under review</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              <div className="hidden overflow-x-auto md:block" aria-busy={loading}>
+                <table className="w-full min-w-[820px]">
+                  <thead className="bg-[var(--paper)]">
+                    <tr>
+                      {["Student", "Document", "Uploaded", "Status"].map((c) => <th key={c} scope="col" className={th}>{c}</th>)}
+                      <th scope="col" className={`${th} text-right`}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--line)]">
+                    {loading && skeletonRows(5)}
+                    {!loading &&
+                      filteredDocuments.map((doc) => (
+                        <tr key={doc.id} className="transition-colors hover:bg-[var(--paper)]/60">
+                          <td className="whitespace-nowrap px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--teal-tint)] text-xs font-bold text-[var(--teal)]">{initials(doc.studentName)}</span>
+                              <span className="text-sm font-semibold">{doc.studentName}</span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4">
+                            <span className="inline-flex items-center gap-2 text-sm">
+                              <FileText className="h-4 w-4 text-[var(--ink-soft)]" />
+                              {doc.documentType}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4 text-sm text-[var(--ink-soft)]">{doc.uploadedDate}</td>
+                          <td className="whitespace-nowrap px-5 py-4"><StatusBadge status={doc.status} /></td>
+                          <td className="whitespace-nowrap px-5 py-4"><StudentActions doc={doc} /></td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="divide-y divide-[var(--line)] md:hidden" aria-busy={loading}>
+                {loading && Array.from({ length: 3 }).map((_, i) => <li key={i} className="p-4"><div className="h-4 w-1/2 animate-pulse rounded-full bg-[var(--paper)]" /><div className="mt-3 h-3 w-3/4 animate-pulse rounded-full bg-[var(--paper)]" /></li>)}
+                {!loading &&
+                  filteredDocuments.map((doc) => (
+                    <li key={doc.id} className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--teal-tint)] text-xs font-bold text-[var(--teal)]">{initials(doc.studentName)}</span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{doc.studentName}</p>
+                            <p className="truncate text-xs text-[var(--ink-soft)]">{doc.documentType} · {doc.uploadedDate}</p>
+                          </div>
+                        </div>
+                        <StatusBadge status={doc.status} />
+                      </div>
+                      <div className="mt-3"><StudentActions doc={doc} /></div>
+                    </li>
+                  ))}
+              </ul>
+
+              {!loading && filteredDocuments.length === 0 && (
+                <EmptyState icon={FileText} title={isFiltering ? "No documents match your search" : "No student documents yet"} text={isFiltering ? "Try a different name or document type, or clear the status filter." : "Documents uploaded by or for students will appear here for review."} />
+              )}
+              {!loading && filteredDocuments.length > 0 && (
+                <div className="border-t border-[var(--line)] px-5 py-4 text-sm text-[var(--ink-soft)]">
+                  Showing <span className="font-semibold text-[var(--ink)]">{filteredDocuments.length}</span> {filteredDocuments.length === 1 ? "document" : "documents"}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="mt-8">
+            <h2 className="gx-display text-2xl font-medium">Policy and operational documents</h2>
+            <div className="mt-4 overflow-hidden rounded-3xl border border-[var(--line)] bg-white">
+              <div className="hidden overflow-x-auto md:block" aria-busy={loadingCompanyDocs}>
+                <table className="w-full min-w-[820px]">
+                  <thead className="bg-[var(--paper)]">
+                    <tr>
+                      {["Document", "Type", "Uploaded by", "Date"].map((c) => <th key={c} scope="col" className={th}>{c}</th>)}
+                      <th scope="col" className={`${th} text-right`}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--line)]">
+                    {loadingCompanyDocs && skeletonRows(5)}
+                    {!loadingCompanyDocs &&
+                      companyDocs.map((doc: any) => (
+                        <tr key={doc._id || doc.id} className="transition-colors hover:bg-[var(--paper)]/60">
+                          <td className="px-5 py-4">
+                            <div className="flex items-start gap-3">
+                              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--teal-tint)] text-[var(--teal)]"><FileIcon className="h-5 w-5" /></span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold">{doc.name || doc.originalName || "Unnamed document"}</p>
+                                {doc.description && <p className="mt-0.5 line-clamp-1 max-w-xs text-xs text-[var(--ink-soft)]">{doc.description}</p>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4"><span className="rounded-full bg-[var(--paper)] px-3 py-1 text-xs font-semibold text-[var(--ink-soft)]">{doc.type || "General"}</span></td>
+                          <td className="whitespace-nowrap px-5 py-4">
+                            <div className="flex items-center gap-2.5">
+                              <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--teal-tint)] text-[11px] font-bold text-[var(--teal)]">{initials(doc.uploadedBy?.name || "Admin")}</span>
+                              <div>
+                                <p className="text-sm font-medium">{doc.uploadedBy?.name || "Admin"}</p>
+                                {doc.uploadedBy?.email && <p className="text-xs text-[var(--ink-soft)]">{doc.uploadedBy.email}</p>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4 text-sm text-[var(--ink-soft)]">{formatDate(doc.createdAt)}</td>
+                          <td className="whitespace-nowrap px-5 py-4"><CompanyActions doc={doc} /></td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="divide-y divide-[var(--line)] md:hidden" aria-busy={loadingCompanyDocs}>
+                {loadingCompanyDocs && Array.from({ length: 3 }).map((_, i) => <li key={i} className="p-4"><div className="h-4 w-1/2 animate-pulse rounded-full bg-[var(--paper)]" /></li>)}
+                {!loadingCompanyDocs &&
+                  companyDocs.map((doc: any) => (
+                    <li key={doc._id || doc.id} className="p-4">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--teal-tint)] text-[var(--teal)]"><FileIcon className="h-5 w-5" /></span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold">{doc.name || doc.originalName || "Unnamed document"}</p>
+                          <p className="mt-0.5 text-xs text-[var(--ink-soft)]">{doc.type || "General"} · {doc.uploadedBy?.name || "Admin"} · {formatDate(doc.createdAt)}</p>
+                        </div>
+                      </div>
+                      <div className="mt-3"><CompanyActions doc={doc} /></div>
+                    </li>
+                  ))}
+              </ul>
+
+              {!loadingCompanyDocs && companyDocs.length === 0 && <EmptyState icon={Building2} title="No company documents yet" text="Upload policies, contracts, and training material to share them with your team." />}
+            </div>
+          </div>
+        )}
       </div>
 
-      {activeTab === "student" ? (
-        <>
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white rounded-lg border border-[#E5E7EB] p-4 shadow-sm">
-              <p className="text-sm text-[#6B7280] mb-1">Total Documents</p>
-              <p className="text-2xl font-bold text-[#111827]">{stats.total}</p>
-            </div>
-            <div className="bg-white rounded-lg border border-[#E5E7EB] p-4 shadow-sm">
-              <p className="text-sm text-[#6B7280] mb-1">Under Review</p>
-              <p className="text-2xl font-bold text-yellow-600">{stats.underReview}</p>
-            </div>
-            <div className="bg-white rounded-lg border border-[#E5E7EB] p-4 shadow-sm">
-              <p className="text-sm text-[#6B7280] mb-1">Approved</p>
-              <p className="text-2xl font-bold text-green-600">{stats.approved}</p>
-            </div>
-            <div className="bg-white rounded-lg border border-[#E5E7EB] p-4 shadow-sm">
-              <p className="text-sm text-[#6B7280] mb-1">Rejected</p>
-              <p className="text-2xl font-bold text-red-600">{stats.rejected}</p>
-            </div>
-          </div>
+      <DocumentPreviewModal isOpen={previewDoc !== null} onClose={() => setPreviewDoc(null)} documentName={previewDoc?.name || ""} studentName={previewDoc?.student || ""} />
 
-          {/* Filters */}
-          <div className="bg-white rounded-lg border border-[#E5E7EB] p-4 shadow-sm">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex-1 min-w-[200px] relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6B7280]" />
-                <input
-                  type="text"
-                  placeholder="Search by student name or document type..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-[#F8FAFC] border border-[#E5E7EB] rounded-lg text-sm text-[#111827] placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-transparent"
+      <AnimatePresence>
+        {showUploadModal && (
+          <Dialog key="company-upload" title="Upload document" description="Add a document for your whole team." onClose={() => setShowUploadModal(false)} busy={uploading}>
+            <ErrorNote message={uploadError} />
+            <form onSubmit={handleUploadSubmit} className="space-y-5">
+              <FileDrop label="File *" file={file} onChange={setFile} />
+              <label className="block text-sm font-semibold">
+                Document name <span className="font-normal text-[var(--ink-soft)]">(optional)</span>
+                <SmoothInput type="text" className={fieldClass} placeholder="e.g. Employee handbook 2026" value={uploadData.name} onChange={(e: any) => setUploadData({ ...uploadData, name: e.target.value })} />
+              </label>
+              <label className="block text-sm font-semibold">
+                Type
+                <select className={fieldClass} value={uploadData.type} onChange={(e) => setUploadData({ ...uploadData, type: e.target.value })}>
+                  {companyTypes.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-semibold">
+                Description <span className="font-normal text-[var(--ink-soft)]">(optional)</span>
+                <textarea rows={3} className={`${fieldClass} resize-none`} placeholder="What's in this document?" value={uploadData.description} onChange={(e) => setUploadData({ ...uploadData, description: e.target.value })} />
+              </label>
+              <div className="flex flex-col-reverse gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:justify-end">
+                <button type="button" onClick={() => setShowUploadModal(false)} disabled={uploading} className={ghostBtn}>Cancel</button>
+                <button type="submit" disabled={uploading} className={primaryBtn}>
+                  {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {uploading ? "Uploading…" : "Upload document"}
+                </button>
+              </div>
+            </form>
+          </Dialog>
+        )}
+
+        {showStudentDocModal && (
+          <Dialog key="student-upload" title="Upload student document" description="Add a document directly to a student's file." onClose={() => setShowStudentDocModal(false)} busy={uploadingStudentDoc}>
+            <ErrorNote message={studentDocError} />
+            <form onSubmit={handleStudentDocUploadSubmit} className="space-y-5">
+              <label className="block text-sm font-semibold">
+                Student *
+                <select required className={fieldClass} value={selectedStudentId} onChange={(e) => setSelectedStudentId(e.target.value)}>
+                  <option value="">{studentList.length === 0 ? "Loading students…" : "Choose a student"}</option>
+                  {studentList.map((st) => (
+                    <option key={st._id || st.id} value={st._id || st.id}>
+                      {st.name || st.fullName} ({st.gxId || st.phone || st.email || "No ID"})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <FileDrop label="Document file *" file={studentFile} onChange={setStudentFile} />
+              <label className="block text-sm font-semibold">
+                Document type *
+                <select className={fieldClass} value={studentDocData.type} onChange={(e) => setStudentDocData({ ...studentDocData, type: e.target.value })}>
+                  {documentTypes.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-semibold">
+                Display name <span className="font-normal text-[var(--ink-soft)]">(optional)</span>
+                <SmoothInput type="text" className={fieldClass} placeholder="e.g. Passport scan" value={studentDocData.name} onChange={(e: any) => setStudentDocData({ ...studentDocData, name: e.target.value })} />
+              </label>
+              <div className="flex flex-col-reverse gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:justify-end">
+                <button type="button" onClick={() => setShowStudentDocModal(false)} disabled={uploadingStudentDoc} className={ghostBtn}>Cancel</button>
+                <button type="submit" disabled={uploadingStudentDoc} className={primaryBtn}>
+                  {uploadingStudentDoc && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {uploadingStudentDoc ? "Uploading…" : "Upload document"}
+                </button>
+              </div>
+            </form>
+          </Dialog>
+        )}
+
+        {reviewModal && (
+          <Dialog key="review" title={reviewModal.status === "Approved" ? "Approve document" : "Reject document"} description={`${reviewModal.docName} · ${reviewModal.studentName}`} onClose={() => setReviewModal(null)} busy={updatingStatus}>
+            <ErrorNote message={statusError} />
+            <form onSubmit={handleStatusSubmit} className="space-y-5">
+              <label className="block text-sm font-semibold">
+                <span className="inline-flex items-center gap-1.5"><MessageSquare className="h-4 w-4 text-[var(--teal)]" />Comments <span className="font-normal text-[var(--ink-soft)]">(optional)</span></span>
+                <textarea
+                  rows={3}
+                  autoFocus
+                  className={`${fieldClass} resize-none`}
+                  placeholder={reviewModal.status === "Approved" ? "e.g. Verified against the original" : "e.g. The image is blurry. Please upload a clear copy."}
+                  value={reviewComments}
+                  onChange={(e) => setReviewComments(e.target.value)}
                 />
-              </div>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-              >
-                <option value="all">All Status</option>
-                <option value="approved">Approved</option>
-                <option value="under-review">Under Review</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Documents List */}
-          <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm overflow-hidden relative min-h-[300px]">
-            {loading && (
-              <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                <Loader2 className="w-8 h-8 text-[#4F46E5] animate-spin" />
-              </div>
-            )}
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-[#F8FAFC] border-b border-[#E5E7EB]">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Student Name
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Document Type
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Uploaded Date
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {filteredDocuments.map((doc) => (
-                    <tr key={doc.id} className="hover:bg-[#F8FAFC] transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
-                          <div className="w-8 h-8 bg-[#4F46E5] rounded-full flex items-center justify-center">
-                            <span className="text-xs font-medium text-white">
-                              {doc.studentName.split(" ").map((n: string) => n[0]).join("")}
-                            </span>
-                          </div>
-                          <div className="ml-3">
-                            <p className="text-sm font-medium text-[#111827]">{doc.studentName}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-[#6B7280]" />
-                          <span className="text-sm text-[#111827]">{doc.documentType}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-[#6B7280]">{doc.uploadedDate}</span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <doc.icon className={`w-4 h-4 ${doc.iconColor}`} />
-                          <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${doc.statusColor}`}>
-                            {doc.status}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          {role === "ADMIN" && (
-                            <>
-                              <button
-                                onClick={() => {
-                                  setStatusError("");
-                                  setReviewComments("");
-                                  setReviewModal({
-                                    docId: doc.id,
-                                    status: "Approved",
-                                    docName: doc.documentType,
-                                    studentName: doc.studentName
-                                  });
-                                }}
-                                className="p-1 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-                                title="Approve Document"
-                              >
-                                <Check className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setStatusError("");
-                                  setReviewComments("");
-                                  setReviewModal({
-                                    docId: doc.id,
-                                    status: "Rejected",
-                                    docName: doc.documentType,
-                                    studentName: doc.studentName
-                                  });
-                                }}
-                                className="p-1 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                title="Reject Document"
-                              >
-                                <XCircle className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
-                          <button
-                            onClick={() => setPreviewDoc({ name: doc.documentType, student: doc.studentName })}
-                            className="text-sm font-medium text-[#4F46E5] hover:text-[#4338CA]"
-                          >
-                            Preview
-                          </button>
-                          <button
-                            onClick={() => handleDownload(doc.documentType)}
-                            className="p-1 hover:bg-[#F3F4F6] rounded"
-                            title="Download Document"
-                          >
-                            <Download className="w-4 h-4 text-[#6B7280]" />
-                          </button>
-                          {role === "ADMIN" && (
-                            <button
-                              onClick={() => handleDeleteStudentDocument(doc.id, doc.documentType)}
-                              className="p-1 text-red-600 hover:bg-red-50 rounded"
-                              title="Delete Document"
-                              aria-label={`Delete ${doc.documentType}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredDocuments.length === 0 && !loading && (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-8 text-center text-sm text-[#6B7280]">
-                        No student documents found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            
-            {/* Pagination */}
-            <div className="px-6 py-4 border-t border-[#E5E7EB] flex items-center justify-between">
-              <div className="text-sm text-[#6B7280]">
-                Showing <span className="font-medium text-[#111827]">{filteredDocuments.length}</span> results
-              </div>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          {/* Company Documents Header */}
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-[#111827]">Company Policy & Operational Documents</h2>
-            <button
-              onClick={() => setShowUploadModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-[#4F46E5] text-white rounded-lg text-sm font-semibold hover:bg-[#4338CA] transition-colors shadow-sm"
-            >
-              <Upload className="w-4 h-4" />
-              Upload Document
-            </button>
-          </div>
-
-          {/* Company Documents List */}
-          <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm overflow-hidden relative min-h-[300px]">
-            {loadingCompanyDocs && (
-              <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                <Loader2 className="w-8 h-8 text-[#4F46E5] animate-spin" />
-              </div>
-            )}
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-[#F8FAFC] border-b border-[#E5E7EB]">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Document Name
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Type
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Uploaded By
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Date
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {companyDocs.map((doc: any) => (
-                    <tr key={doc._id || doc.id} className="hover:bg-[#F8FAFC] transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-start gap-3">
-                          <div className="p-2 bg-indigo-50 rounded-lg">
-                            <File className="w-5 h-5 text-indigo-600" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-[#111827]">{doc.name || doc.originalName || "Unnamed Document"}</p>
-                            {doc.description && <p className="text-xs text-[#6B7280] mt-0.5 line-clamp-1">{doc.description}</p>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-medium bg-[#F1F5F9] text-[#475569]">
-                          {doc.type || "General"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-[#E0E7FF] flex items-center justify-center text-[#4F46E5] text-[10px] font-bold">
-                            {doc.uploadedBy?.name ? doc.uploadedBy.name.charAt(0) : "A"}
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-sm font-medium text-[#111827]">{doc.uploadedBy?.name || "Admin"}</span>
-                            {doc.uploadedBy?.email && <span className="text-xs text-[#6B7280]">{doc.uploadedBy.email}</span>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-[#6B7280]">
-                          {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "-"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleViewCompanyDoc(doc._id || doc.id)}
-                            className="px-3 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-sm font-medium text-[#4B5563] hover:bg-[#F9FAFB] hover:text-[#111827] transition-all shadow-sm"
-                          >
-                            View
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCompanyDocument(doc._id || doc.id, doc.name || doc.originalName || "this document")}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Delete document"
-                            aria-label={`Delete ${doc.name || doc.originalName || "document"}`}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {companyDocs.length === 0 && !loadingCompanyDocs && (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-8 text-center text-sm text-[#6B7280]">
-                        No company documents found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Document Preview Modal for Students */}
-      <DocumentPreviewModal
-        isOpen={previewDoc !== null}
-        onClose={() => setPreviewDoc(null)}
-        documentName={previewDoc?.name || ""}
-        studentName={previewDoc?.student || ""}
-      />
-
-      {/* Upload Company Document Modal */}
-      {showUploadModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex items-center justify-center min-h-screen p-4">
-            <div className="fixed inset-0 bg-[#111827]/60 backdrop-blur-sm transition-opacity" onClick={() => !uploading && setShowUploadModal(false)}></div>
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-xl font-bold text-[#111827]">Upload Document</h2>
-                  <p className="text-xs text-[#6B7280] mt-1">Add a new company-wide document.</p>
-                </div>
-                <button onClick={() => setShowUploadModal(false)} className="p-2 hover:bg-[#F1F5F9] rounded-full transition-colors">
-                  <X className="w-5 h-5 text-[#64748B]" />
+              </label>
+              <div className="flex flex-col-reverse gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:justify-end">
+                <button type="button" onClick={() => setReviewModal(null)} disabled={updatingStatus} className={ghostBtn}>Cancel</button>
+                <button type="submit" disabled={updatingStatus} className={`${primaryBtn} ${reviewModal.status === "Rejected" ? "!bg-rose-600 hover:!bg-rose-700" : ""}`}>
+                  {updatingStatus && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {updatingStatus ? "Saving…" : reviewModal.status === "Approved" ? "Approve document" : "Reject document"}
                 </button>
               </div>
+            </form>
+          </Dialog>
+        )}
 
-              {uploadError && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-xs font-semibold text-red-600">
-                  {uploadError}
-                </div>
-              )}
-
-              <form onSubmit={handleUploadSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">File *</label>
-                  <div className="relative border-2 border-dashed border-[#CBD5E1] rounded-xl p-4 hover:bg-[#F8FAFC] transition-colors">
-                    <input
-                      required
-                      type="file"
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      onChange={(e) => setFile(e.target.files?.[0] || null)}
-                    />
-                    <div className="flex flex-col items-center justify-center text-center">
-                      <Upload className="w-8 h-8 text-[#94A3B8] mb-2" />
-                      <p className="text-sm font-medium text-[#475569]">
-                        {file ? file.name : "Click or drag file to this area to upload"}
-                      </p>
-                      {file && <p className="text-xs text-[#64748B] mt-1">{(file.size / 1024 / 1024).toFixed(2)} MB</p>}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Document Name (Optional)</label>
-                  <input
-                    type="text"
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A]"
-                    placeholder="e.g. Employee Handbook 2026"
-                    value={uploadData.name}
-                    onChange={(e) => setUploadData({ ...uploadData, name: e.target.value })}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Document Type</label>
-                  <select
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A]"
-                    value={uploadData.type}
-                    onChange={(e) => setUploadData({ ...uploadData, type: e.target.value })}
-                  >
-                    <option value="General">General</option>
-                    <option value="Policy">Policy</option>
-                    <option value="Legal">Legal</option>
-                    <option value="Marketing">Marketing</option>
-                    <option value="Training">Training</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Description (Optional)</label>
-                  <textarea
-                    rows={3}
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A] resize-none"
-                    placeholder="Brief description of the document contents..."
-                    value={uploadData.description}
-                    onChange={(e) => setUploadData({ ...uploadData, description: e.target.value })}
-                  />
-                </div>
-
-                <div className="pt-2 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowUploadModal(false)}
-                    className="flex-1 px-4 py-3 border border-[#E2E8F0] text-[#475569] rounded-xl font-bold text-sm hover:bg-[#F8FAFC] transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    disabled={uploading}
-                    type="submit"
-                    className="flex-1 px-4 py-3 bg-[#4F46E5] text-white rounded-xl font-bold text-sm hover:bg-[#4338CA] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {uploading ? (
-                      <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
-                    ) : "Upload Document"}
-                  </button>
-                </div>
-              </form>
+        {deleteTarget && (
+          <Dialog key="delete" title="Delete this document?" description="This can't be undone." onClose={() => setDeleteTarget(null)} busy={deleting}>
+            <p className="text-sm leading-6 text-[var(--ink-soft)]">
+              <span className="font-semibold text-[var(--ink)]">{deleteTarget.name}</span> will be removed permanently.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setDeleteTarget(null)} disabled={deleting} className={ghostBtn}>Cancel</button>
+              <button type="button" onClick={confirmDelete} disabled={deleting} className={`${primaryBtn} !bg-rose-600 hover:!bg-rose-700`}>
+                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                Delete document
+              </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Upload Student Document Modal (Admin / Staff) */}
-      {showStudentDocModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex items-center justify-center min-h-screen p-4">
-            <div
-              className="fixed inset-0 bg-[#111827]/60 backdrop-blur-sm transition-opacity"
-              onClick={() => !uploadingStudentDoc && setShowStudentDocModal(false)}
-            />
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-xl font-bold text-[#111827]">Upload Student Document</h2>
-                  <p className="text-xs text-[#6B7280] mt-1">Upload a document directly for a student.</p>
-                </div>
-                <button onClick={() => setShowStudentDocModal(false)} className="p-2 hover:bg-[#F1F5F9] rounded-full transition-colors">
-                  <X className="w-5 h-5 text-[#64748B]" />
-                </button>
-              </div>
-
-              {studentDocError && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-xs font-semibold text-red-600">
-                  {studentDocError}
-                </div>
-              )}
-              {studentDocSuccess && (
-                <div className="mb-4 p-3 bg-green-50 border border-green-100 rounded-xl text-xs font-semibold text-green-600 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
-                  {studentDocSuccess}
-                </div>
-              )}
-
-              <form onSubmit={handleStudentDocUploadSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Select Student *</label>
-                  <select
-                    required
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A]"
-                    value={selectedStudentId}
-                    onChange={(e) => setSelectedStudentId(e.target.value)}
-                  >
-                    <option value="">-- Choose Target Student --</option>
-                    {studentList.map((st) => (
-                      <option key={st._id || st.id} value={st._id || st.id}>
-                        {st.name || st.fullName} ({st.gxId || st.phone || st.email || "No ID"})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Document File *</label>
-                  <div className="relative border-2 border-dashed border-[#CBD5E1] rounded-xl p-4 hover:bg-[#F8FAFC] transition-colors">
-                    <input
-                      required
-                      type="file"
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      onChange={(e) => setStudentFile(e.target.files?.[0] || null)}
-                    />
-                    <div className="flex flex-col items-center justify-center text-center">
-                      <Upload className="w-8 h-8 text-[#94A3B8] mb-2" />
-                      <p className="text-sm font-medium text-[#475569]">
-                        {studentFile ? studentFile.name : "Click or drag file here to upload"}
-                      </p>
-                      {studentFile && <p className="text-xs text-[#64748B] mt-1">{(studentFile.size / 1024 / 1024).toFixed(2)} MB</p>}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Document Type *</label>
-                  <select
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A]"
-                    value={studentDocData.type}
-                    onChange={(e) => setStudentDocData({ ...studentDocData, type: e.target.value })}
-                  >
-                    <option value="Passport">Passport</option>
-                    <option value="Transcript">Transcript</option>
-                    <option value="Offer Letter">Offer Letter</option>
-                    <option value="Resume">Resume</option>
-                    <option value="IELTS / TOEFL Scorecard">IELTS / TOEFL Scorecard</option>
-                    <option value="Financial Proof">Financial Proof</option>
-                    <option value="LOR / SOP">LOR / SOP</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2">Display Name (Optional)</label>
-                  <input
-                    type="text"
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A]"
-                    placeholder="e.g. Official Passport Scan"
-                    value={studentDocData.name}
-                    onChange={(e) => setStudentDocData({ ...studentDocData, name: e.target.value })}
-                  />
-                </div>
-
-                <div className="pt-2 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowStudentDocModal(false)}
-                    className="flex-1 px-4 py-3 border border-[#E2E8F0] text-[#475569] rounded-xl font-bold text-sm hover:bg-[#F8FAFC] transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    disabled={uploadingStudentDoc}
-                    type="submit"
-                    className="flex-1 px-4 py-3 bg-[#4F46E5] text-white rounded-xl font-bold text-sm hover:bg-[#4338CA] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {uploadingStudentDoc ? (
-                      <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
-                    ) : "Upload Document"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Review Status Modal (Approve / Reject Document) */}
-      {reviewModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex items-center justify-center min-h-screen p-4">
-            <div
-              className="fixed inset-0 bg-[#111827]/60 backdrop-blur-sm transition-opacity"
-              onClick={() => !updatingStatus && setReviewModal(null)}
-            />
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-xl ${reviewModal.status === "Approved" ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"}`}>
-                    {reviewModal.status === "Approved" ? <Check className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">
-                      {reviewModal.status === "Approved" ? "Approve Document" : "Reject Document"}
-                    </h2>
-                    <p className="text-xs text-[#6B7280]">
-                      {reviewModal.docName} ({reviewModal.studentName})
-                    </p>
-                  </div>
-                </div>
-                <button onClick={() => setReviewModal(null)} className="p-2 hover:bg-[#F1F5F9] rounded-full transition-colors">
-                  <X className="w-5 h-5 text-[#64748B]" />
-                </button>
-              </div>
-
-              {statusError && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-xs font-semibold text-red-600">
-                  {statusError}
-                </div>
-              )}
-
-              <form onSubmit={handleStatusSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    Review Comments / Reason (Optional)
-                  </label>
-                  <textarea
-                    rows={3}
-                    className="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4F46E5] text-sm text-[#0F172A] resize-none"
-                    placeholder={
-                      reviewModal.status === "Approved"
-                        ? "e.g., Document verified successfully"
-                        : "e.g., Blurry image. Please re-upload a clear copy."
-                    }
-                    value={reviewComments}
-                    onChange={(e) => setReviewComments(e.target.value)}
-                  />
-                </div>
-
-                <div className="pt-2 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setReviewModal(null)}
-                    className="flex-1 px-4 py-3 border border-[#E2E8F0] text-[#475569] rounded-xl font-bold text-sm hover:bg-[#F8FAFC] transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    disabled={updatingStatus}
-                    type="submit"
-                    className={`flex-1 px-4 py-3 text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${
-                      reviewModal.status === "Approved" ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"
-                    }`}
-                  >
-                    {updatingStatus ? (
-                      <><Loader2 className="w-4 h-4 animate-spin" /> Updating...</>
-                    ) : (
-                      `Confirm ${reviewModal.status}`
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+          </Dialog>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

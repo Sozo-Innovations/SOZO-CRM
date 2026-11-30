@@ -1,6 +1,7 @@
 import { X, Loader2, CheckCircle2, Briefcase } from "lucide-react";
 import { useState } from "react";
 import { userApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AddVisaAgentModalProps {
   isOpen: boolean;
@@ -121,7 +122,7 @@ export function AddVisaAgentModal({ isOpen, onClose, onSuccess }: AddVisaAgentMo
           <form id="va-form" onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
             <div>
               <label className="block text-sm font-medium text-[#111827] mb-2">Full Name *</label>
-              <input
+              <SmoothInput
                 type="text"
                 required
                 value={formData.name}
@@ -133,7 +134,7 @@ export function AddVisaAgentModal({ isOpen, onClose, onSuccess }: AddVisaAgentMo
 
             <div>
               <label className="block text-sm font-medium text-[#111827] mb-2">Email Address *</label>
-              <input
+              <SmoothInput
                 type="email"
                 required
                 value={formData.email}
@@ -145,7 +146,7 @@ export function AddVisaAgentModal({ isOpen, onClose, onSuccess }: AddVisaAgentMo
 
             <div>
               <label className="block text-sm font-medium text-[#111827] mb-2">Phone Number *</label>
-              <input
+              <SmoothInput
                 type="tel"
                 required
                 value={formData.phone}

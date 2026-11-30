@@ -1,6 +1,37 @@
 import { useState, useEffect } from "react";
 import { Link as LinkIcon, Search, Loader2, CheckCircle2, UserPlus, Clock } from "lucide-react";
 import { alumniManagerApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
+
+const getSearchableText = (value: unknown): string => {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (!value || typeof value !== "object") return "";
+
+  const record = value as Record<string, unknown>;
+  return [record.name, record.fullName, record.email, record.gxId, record.id, record._id]
+    .filter((part): part is string | number => typeof part === "string" || typeof part === "number")
+    .map(String)
+    .join(" ");
+};
+
+const getStudentDisplayName = (student: unknown): string => {
+  if (typeof student === "string" || typeof student === "number") return String(student);
+  if (!student || typeof student !== "object") return "Unknown student";
+
+  const record = student as Record<string, unknown>;
+  const name = record.name ?? record.fullName;
+  if (typeof name === "string" || typeof name === "number") return String(name);
+  return getSearchableText(student) || "Unknown student";
+};
+
+const getPersonDisplayName = (person: unknown): string => {
+  if (typeof person === "string" || typeof person === "number") return String(person);
+  if (!person || typeof person !== "object") return "Unassigned";
+
+  const record = person as Record<string, unknown>;
+  const name = record.name ?? record.fullName ?? record.email;
+  return typeof name === "string" || typeof name === "number" ? String(name) : "Unassigned";
+};
 
 export function AlumniStudentsPage() {
   const [loading, setLoading] = useState(true);
@@ -50,10 +81,10 @@ export function AlumniStudentsPage() {
     }
   };
 
-  const filteredRequests = requests.filter(r => 
-    (r.student || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
-    (r.type || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (r.id || "").toLowerCase().includes(searchQuery.toLowerCase())
+  const normalizedSearchQuery = searchQuery.toLowerCase();
+  const filteredRequests = requests.filter(r =>
+    [r.student, r.type, r.id]
+      .some(value => getSearchableText(value).toLowerCase().includes(normalizedSearchQuery))
   );
 
   return (
@@ -76,7 +107,7 @@ export function AlumniStudentsPage() {
           
           <div className="relative w-full max-w-sm">
             <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input 
+            <SmoothInput
               type="text"
               placeholder="Search by student, ID, or type..."
               value={searchQuery}
@@ -106,11 +137,11 @@ export function AlumniStudentsPage() {
                 {filteredRequests.map((req, i) => (
                   <tr key={i} className="border-b border-slate-50 hover:bg-slate-50 transition-colors group">
                     <td className="p-4">
-                      <p className="text-sm font-black text-slate-900">{req.type}</p>
+                      <p className="text-sm font-black text-slate-900">{getSearchableText(req.type) || "Request"}</p>
                       <p className="text-xs font-medium text-slate-500">{req.id} • {req.date}</p>
                     </td>
-                    <td className="p-4 text-sm font-bold text-indigo-600">{req.student}</td>
-                    <td className="p-4 text-sm font-bold text-teal-600">{req.alumni || "Unassigned"}</td>
+                    <td className="p-4 text-sm font-bold text-indigo-600">{getStudentDisplayName(req.student)}</td>
+                    <td className="p-4 text-sm font-bold text-teal-600">{getPersonDisplayName(req.alumni)}</td>
                     <td className="p-4">
                       <div className="flex flex-col gap-1 items-start">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${

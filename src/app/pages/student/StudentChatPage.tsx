@@ -1,4 +1,5 @@
-import { 
+import { SmoothInput } from "@/app/components/ui/smooth-input";
+import {
   MessageSquare, 
   AlertTriangle, 
   MessageCircle, 
@@ -286,7 +287,7 @@ export function StudentChatPage() {
 
             <div className="p-6 bg-white border-t border-slate-50">
               <div className="relative">
-                <input
+                <SmoothInput
                   type="text"
                   placeholder="Type your message here..."
                   value={newMessage}
@@ -314,7 +315,7 @@ export function StudentChatPage() {
             <div className="p-4 border-b border-slate-100">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
+                <SmoothInput
                   type="text"
                   placeholder="Search alumni..."
                   value={threadSearchQuery}
@@ -452,7 +453,7 @@ export function StudentChatPage() {
                 <div className="p-5 border-t border-slate-100 bg-white">
                   <form onSubmit={handleSendAlumni} className="flex gap-3">
                     <div className="flex-1 relative">
-                      <input
+                      <SmoothInput
                         type="text"
                         value={threadMessage}
                         onChange={handleAlumniInputChange}

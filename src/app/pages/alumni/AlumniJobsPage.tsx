@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Briefcase, MapPin, DollarSign, Eye, Users, CheckCircle2, Plus, Loader2, FileText, MessageCircle, Send, X } from "lucide-react";
 import { alumniApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniJobsPage() {
   const [activeTab, setActiveTab] = useState<"jobs" | "applications">("jobs");
@@ -201,19 +202,19 @@ export function AlumniJobsPage() {
               <form onSubmit={handlePostJob} className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="md:col-span-3">
                   <label className="text-xs font-bold text-slate-500 uppercase">Job Title</label>
-                  <input type="text" placeholder="Part-time Cafe Staff" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
+                  <SmoothInput type="text" placeholder="Part-time Cafe Staff" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Company Name</label>
-                  <input type="text" placeholder="Tim Hortons" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
+                  <SmoothInput type="text" placeholder="Tim Hortons" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Location</label>
-                  <input type="text" placeholder="Toronto, ON" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
+                  <SmoothInput type="text" placeholder="Toronto, ON" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase">Salary Range</label>
-                  <input type="text" placeholder="18 CAD/hr" value={formData.salaryRange} onChange={e => setFormData({...formData, salaryRange: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
+                  <SmoothInput type="text" placeholder="18 CAD/hr" value={formData.salaryRange} onChange={e => setFormData({...formData, salaryRange: e.target.value})} className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
                 </div>
                 <div className="md:col-span-3 flex justify-end">
                   <button type="submit" className="bg-slate-900 text-white px-6 py-2.5 rounded-xl font-bold">Submit for Verification</button>
@@ -343,7 +344,7 @@ export function AlumniJobsPage() {
           </div>
           <div className="p-4 border-t border-slate-100 bg-white">
             <form onSubmit={sendMessage} className="flex gap-2">
-              <input
+              <SmoothInput
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}

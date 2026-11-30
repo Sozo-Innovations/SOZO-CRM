@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
  import {
   Mail,
   Phone,
@@ -224,7 +225,7 @@ export function ProfilePage() {
                   </p>
 
                   {isEditing ? (
-                    <input
+                    <SmoothInput
                       type="tel"
                       value={editForm.phone}
                       onChange={(e) =>
@@ -257,7 +258,7 @@ export function ProfilePage() {
                   </p>
 
                   {isEditing ? (
-                    <input
+                    <SmoothInput
                       type="text"
                       value={editForm.address}
                       onChange={(e) =>

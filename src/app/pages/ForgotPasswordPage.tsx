@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { User, Lock, Mail, Loader2, ArrowLeft, KeyRound, CheckCircle2 } from "lucide-react";
 import { authApi } from "../../lib/api";
 import { toast } from "sonner";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -133,7 +134,7 @@ export function ForgotPasswordPage() {
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
                     <User className="w-[18px] h-[18px]" />
                   </div>
-                  <input
+                  <SmoothInput
                     id="identifier"
                     name="identifier"
                     type="text"
@@ -173,7 +174,7 @@ export function ForgotPasswordPage() {
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
                     <Mail className="w-[18px] h-[18px]" />
                   </div>
-                  <input
+                  <SmoothInput
                     id="otp"
                     name="otp"
                     type="text"
@@ -221,7 +222,7 @@ export function ForgotPasswordPage() {
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
                     <Lock className="w-[18px] h-[18px]" />
                   </div>
-                  <input
+                  <SmoothInput
                     id="newPassword"
                     name="newPassword"
                     type="password"
@@ -242,7 +243,7 @@ export function ForgotPasswordPage() {
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
                     <Lock className="w-[18px] h-[18px]" />
                   </div>
-                  <input
+                  <SmoothInput
                     id="confirmPassword"
                     name="confirmPassword"
                     type="password"

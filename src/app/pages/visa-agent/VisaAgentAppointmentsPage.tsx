@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import { 
   CalendarCheck, 
   Clock, 
@@ -101,7 +102,7 @@ export function VisaAgentAppointmentsPage() {
           <div className="bg-white p-4 rounded-[32px] border border-[#E5E7EB] shadow-sm flex items-center gap-4">
             <div className="flex-1 relative">
               <Search className="w-4 h-4 text-[#9CA3AF] absolute left-4 top-1/2 -translate-y-1/2" />
-              <input 
+              <SmoothInput 
                 type="text" 
                 placeholder="Search by client name or country..." 
                 className="w-full pl-12 pr-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all font-medium text-sm"

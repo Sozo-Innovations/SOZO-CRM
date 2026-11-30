@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import {
    User,
    MapPin,
@@ -138,7 +139,7 @@ export function StudentProfilePage() {
 
                   <div>
                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Preferred University</label>
-                     <input
+                     <SmoothInput
                         type="text"
                         name="preferredUni"
                         value={formData.preferredUni}

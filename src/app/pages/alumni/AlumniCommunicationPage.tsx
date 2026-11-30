@@ -3,6 +3,7 @@ import { Search, MessageSquare, Send, Loader2, User, Clock, CheckCheck, Wifi, Wi
 import { alumniApi } from "../../../lib/api";
 import { useAlumniChat } from "../../hooks/useAlumniChat";
 import { useSearchParams } from "react-router";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniCommunicationPage() {
   const [loading, setLoading] = useState(true);
@@ -136,7 +137,7 @@ export function AlumniCommunicationPage() {
           <div className="p-5 border-b border-slate-100">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
+              <SmoothInput
                 type="text"
                 placeholder="Search conversations..."
                 value={searchQuery}

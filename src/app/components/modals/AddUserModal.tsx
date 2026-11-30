@@ -1,6 +1,10 @@
-import { X, Loader2, CheckCircle2, UserPlus, Shield } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { CheckCircle2, ChevronDown, Copy, Loader2, LockKeyhole, X } from "lucide-react";
+import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AddUserModalProps {
   isOpen: boolean;
@@ -8,205 +12,258 @@ interface AddUserModalProps {
   onSuccess?: () => void;
 }
 
+const emptyForm = { name: "", email: "", phone: "", role: "TELECALLER" };
+
+const roles = [
+  { value: "TELECALLER", label: "Telecaller" },
+  { value: "COUNSELLOR", label: "Counsellor" },
+];
+
+const fieldClass =
+  "mt-2 block w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3.5 text-[15px] font-normal text-[var(--ink)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10";
+
+function CopyableValue({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Couldn't copy. Select the text and copy it manually.");
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--paper)] p-3.5">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-[var(--ink-soft)]">{label}</p>
+        <p className="mt-1 break-all font-mono text-sm font-semibold text-[var(--ink)] select-all">{value}</p>
+      </div>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={`Copy ${label}`}
+        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--ink)]/20 bg-white px-3 text-xs font-semibold transition hover:border-[var(--ink)]"
+      >
+        {copied ? <CheckCircle2 className="h-4 w-4 text-[var(--teal)]" /> : <Copy className="h-4 w-4" />}
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
 export function AddUserModal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
+  const reduceMotion = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [successData, setSuccessData] = useState<{ gxId: string; autoPassword?: string; message?: string } | null>(null);
-  
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    role: "TELECALLER",
-  });
-
-  if (!isOpen) return null;
+  const [formData, setFormData] = useState(emptyForm);
 
   const handleClose = () => {
+    if (loading) return;
     setSuccessData(null);
-    setFormData({ name: "", email: "", phone: "", role: "TELECALLER" });
+    setFormData(emptyForm);
     setError("");
     onClose();
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Escape closes the dialog
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isOpen, loading]);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
 
+    const payload = { ...formData, name: formData.name.trim(), email: formData.email.trim(), phone: formData.phone.trim() };
+
     try {
-      let res;
-      if (formData.role === "ALUMNI_MANAGER") {
-        res = await adminApi.alumniManagers.create({
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone
-        });
-      } else {
-        res = await adminApi.users.create(formData);
-      }
-      
+      let res: any;
+      res = await adminApi.users.create(payload);
+
       const data = res.data || res;
       const user = data.user || data;
-      
+
       setSuccessData({
         gxId: user.gxId || "N/A",
-        autoPassword: data.password || user.password || data.autoPassword || user.autoPassword || res.autoPassword || "Check system logs",
-        message: res.message || "User created successfully"
+        autoPassword: data.password || user.password || data.autoPassword || user.autoPassword || res.autoPassword || undefined,
+        message: res.message || "User created successfully",
       });
-      
+
       if (onSuccess) onSuccess();
     } catch (err: any) {
-      setError(err.message || "Failed to create user.");
+      setError(err.message || "We couldn't create this user. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  if (successData) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-lg w-full max-w-md p-6 relative">
-          <button onClick={handleClose} className="absolute right-4 top-4 p-2 hover:bg-[#F3F4F6] rounded-lg transition-colors">
-            <X className="w-5 h-5 text-[#6B7280]" />
-          </button>
-          
-          <div className="flex flex-col items-center text-center mt-4">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
-              <CheckCircle2 className="w-8 h-8 text-green-600" />
-            </div>
-            <h2 className="text-xl font-bold text-[#111827] mb-2">User Provisioned</h2>
-            <p className="text-sm text-[#6B7280] mb-6">
-              Provide these auto-generated credentials to the new employee.
-            </p>
-            
-            <div className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-4 mb-6 text-left">
-              <div className="mb-3">
-                <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider block mb-1">GX ID (Username)</span>
-                <span className="text-lg font-mono font-bold text-[#111827]">{successData.gxId}</span>
-              </div>
-              <div className="pt-3 border-t border-[#E5E7EB]">
-                <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider block mb-1">Generated Password</span>
-                <span className="text-xl font-mono font-bold text-indigo-600 select-all">{successData.autoPassword}</span>
-              </div>
-            </div>
-            
-            <button
-              onClick={handleClose}
-              className="w-full px-4 py-2 bg-[#4F46E5] text-white rounded-lg text-sm font-medium hover:bg-[#4338CA] transition-colors"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const roleLabel = roles.find((r) => r.value === formData.role)?.label;
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-md shadow-xl overflow-hidden">
-        <div className="bg-white border-b border-[#E5E7EB] p-4 sm:p-6 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg sm:text-xl font-semibold text-[#111827] flex items-center gap-2">
-              <UserPlus className="w-5 h-5 text-[#4F46E5]" />
-              Create New User
-            </h2>
-            <p className="text-[#6B7280] text-xs mt-1">Register a new system user with specific roles</p>
-          </div>
-          <button
-            onClick={handleClose}
-            className="p-2 hover:bg-[#F3F4F6] rounded-lg transition-colors"
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="add-user"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto overscroll-contain bg-[var(--ink)]/55 p-3 backdrop-blur-sm sm:p-5"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onMouseDown={(e) => {
+            // Credentials are shown only once, so only the form step closes on a backdrop click.
+            if (e.target === e.currentTarget && !successData) handleClose();
+          }}
+        >
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-user-title"
+            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: "easeOut" }}
+            className="gx-app my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-[24px] bg-white text-[var(--ink)] shadow-2xl sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-[28px]"
           >
-            <X className="w-5 h-5 text-[#6B7280]" />
-          </button>
-        </div>
+            <style>{`
+              @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+              .gx-app { --ink:#14213D; --ink-soft:#4B5566; --paper:#F7F4EE; --line:#E4DED3; --teal:#0F766E; --teal-tint:#E3F1EE; --amber:#F2B544; font-family:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif; }
+              .gx-display { font-family:'Fraunces',Georgia,serif; letter-spacing:-0.025em; }
+              .gx-app :focus-visible { outline:3px solid var(--teal); outline-offset:2px; border-radius:8px; }
+            `}</style>
 
-        <div className="p-4 sm:p-6">
-          {error && (
-            <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-100 text-sm font-medium text-red-700">
-              {error}
+            <div className="relative overflow-hidden bg-[var(--ink)] px-6 py-6 text-white sm:px-8">
+              <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[var(--teal)]/35 blur-3xl" />
+              <button type="button" onClick={handleClose} disabled={loading} aria-label="Close" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+              <h2 id="add-user-title" className="gx-display relative pr-10 text-3xl font-medium">
+                {successData ? "User account created" : "Create new user"}
+              </h2>
+              <p className="relative mt-2 text-sm leading-6 text-white/70">
+                {successData ? "Share these login details with your new team member." : "Add a team member and choose what they can access."}
+              </p>
             </div>
-          )}
 
-          <form id="user-form" onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">Role *</label>
-              <div className="relative">
-                <Shield className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-                <select
-                  required
-                  value={formData.role}
-                  onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                  className="w-full pl-10 pr-4 py-2 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5] appearance-none"
-                >
-                  <option value="TELECALLER">Telecaller</option>
-                  <option value="AGENT_MANAGER">Agent Manager</option>
-                  <option value="ALUMNI_MANAGER">Alumni Manager</option>
-                  <option value="VISA_AGENT">Visa Agent</option>
-                  <option value="COUNSELLOR">Counsellor</option>
-                </select>
+            {successData ? (
+              <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-6 py-6 sm:px-8 sm:py-7">
+                <div className="flex items-start gap-3 rounded-2xl bg-[var(--teal-tint)] p-4">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--teal)]" />
+                  <p className="text-sm leading-6 text-[var(--ink-soft)]">
+                    <span className="font-semibold text-[var(--ink)]">{formData.name || "The user"}</span> is set up as {roleLabel ? `a ${roleLabel.toLowerCase()}` : "a team member"}.
+                  </p>
+                </div>
+
+                <CopyableValue label="GX ID (username)" value={successData.gxId} />
+                {successData.autoPassword ? (
+                  <CopyableValue label="Generated password" value={successData.autoPassword} />
+                ) : (
+                  <p className="rounded-xl bg-[var(--paper)] p-3.5 text-sm text-[var(--ink-soft)]">No password was returned for this account. Reset it from the user's profile before sharing access.</p>
+                )}
+
+                <p className="flex items-start gap-2 text-xs leading-5 text-[var(--ink-soft)]">
+                  <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-[var(--teal)]" />
+                  These details are shown only once. Copy them before you close this window.
+                </p>
+
+                <button type="button" onClick={handleClose} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--teal)] px-5 font-semibold text-white transition hover:bg-[#0B5C56]">
+                  Done
+                </button>
               </div>
-            </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="min-h-0 overflow-y-auto overscroll-contain px-6 py-6 sm:px-8 sm:py-7">
+                {error && (
+                  <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {error}
+                  </p>
+                )}
 
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">Full Name *</label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="Jane Smith"
-              />
-            </div>
+                <div className="space-y-4">
+                  <label className="block text-sm font-semibold">
+                    Role <span className="text-rose-600">*</span>
+                    <div className="relative">
+                      <select
+                        required
+                        value={formData.role}
+                        onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                        className={`${fieldClass} appearance-none pr-11`}
+                      >
+                        {roles.map((r) => (
+                          <option key={r.value} value={r.value}>{r.label}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" />
+                    </div>
+                  </label>
 
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">Email Address *</label>
-              <input
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="jane@GlobXplore.com"
-              />
-            </div>
+                  <label className="block text-sm font-semibold">
+                    Full name <span className="text-rose-600">*</span>
+                    <SmoothInput
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={formData.name}
+                      onChange={(e: any) => setFormData({ ...formData, name: e.target.value })}
+                      className={fieldClass}
+                      placeholder="Full name"
+                    />
+                  </label>
 
-            <div>
-              <label className="block text-sm font-medium text-[#111827] mb-2">Phone Number *</label>
-              <input
-                type="tel"
-                required
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
-                placeholder="+1 234 567 890"
-              />
-            </div>
-          </form>
-        </div>
+                  <label className="block text-sm font-semibold">
+                    Email address <span className="text-rose-600">*</span>
+                    <SmoothInput
+                      type="email"
+                      required
+                      autoComplete="off"
+                      value={formData.email}
+                      onChange={(e: any) => setFormData({ ...formData, email: e.target.value })}
+                      className={fieldClass}
+                      placeholder="name@company.com"
+                    />
+                  </label>
 
-        <div className="bg-[#F8FAFC] border-t border-[#E5E7EB] p-4 sm:p-6 flex gap-3">
-          <button
-            type="button"
-            onClick={handleClose}
-            className="flex-1 px-4 py-2 border border-[#E5E7EB] bg-white rounded-lg text-sm font-medium text-[#111827] hover:bg-[#F3F4F6] transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            form="user-form"
-            type="submit"
-            disabled={loading}
-            className="flex-1 flex justify-center items-center gap-2 px-4 py-2 bg-[#4F46E5] text-white rounded-lg text-sm font-medium hover:bg-[#4338CA] transition-colors disabled:opacity-70"
-          >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            Create User
-          </button>
-        </div>
-      </div>
-    </div>
+                  <label className="block text-sm font-semibold">
+                    Phone number <span className="text-rose-600">*</span>
+                    <SmoothInput
+                      type="tel"
+                      required
+                      autoComplete="off"
+                      value={formData.phone}
+                      onChange={(e: any) => setFormData({ ...formData, phone: e.target.value })}
+                      className={fieldClass}
+                      placeholder="+91 98765 43210"
+                    />
+                  </label>
+                </div>
+
+                <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[var(--line)] pt-5 sm:flex-row sm:justify-end">
+                  <button type="button" onClick={handleClose} disabled={loading} className="min-h-11 rounded-xl px-5 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--paper)]">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--teal)] px-6 font-semibold text-white transition hover:bg-[#0B5C56] disabled:cursor-wait disabled:opacity-60">
+                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {loading ? "Creating…" : "Create user"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
   );
 }
-

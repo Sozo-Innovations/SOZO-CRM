@@ -3,6 +3,7 @@ import { notificationApi } from "../../lib/api";
 import { formatDistanceToNow } from "date-fns";
 import { Bell, Check, Trash2, Filter, Info, AlertTriangle, CreditCard, MessageSquare, Shield, Clock, Search, ExternalLink } from "lucide-react";
 import { PushNotificationToggle } from "../components/notifications/PushNotificationToggle";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function NotificationsPage() {
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -130,7 +131,7 @@ export function NotificationsPage() {
         <div className="flex-1 space-y-4">
            <div className="relative mb-6">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-              <input 
+              <SmoothInput 
                 type="text"
                 placeholder="Search notifications..."
                 value={searchTerm}

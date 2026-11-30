@@ -1,14 +1,18 @@
-import { Outlet, Navigate } from "react-router";
+import { Outlet, Navigate, useLocation, useParams } from "react-router";
 import { Sidebar } from "../navigation/Sidebar";
 import { TopNavbar } from "../navigation/TopNavbar";
 import { MobileSidebar } from "../navigation/MobileSidebar";
 import { VisaAgentSidebar } from "../navigation/VisaAgentSidebar";
 import { useState, useEffect } from "react";
+import { ScrollReveal } from "../ui/ScrollReveal";
 import { useHeartbeat } from "../../../app/utils/heartbeat";
 
 export function DashboardLayout() {
   const token = localStorage.getItem("token");
   const role = localStorage.getItem("userRole");
+  const location = useLocation();
+  const { slug } = useParams();
+  const workspaceLogin = slug ? `/login?workspaceSlug=${encodeURIComponent(slug)}` : "/login";
   
   // Use centralized heartbeat hook
   useHeartbeat();
@@ -18,7 +22,15 @@ export function DashboardLayout() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   if (!token) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={workspaceLogin} replace />;
+  }
+
+  if (role === "SUPER_ADMIN") {
+    return <Navigate to="/platform-owner" replace />;
+  }
+
+  if (!['ADMIN', 'COUNSELLOR', 'TELECALLER'].includes(role || '')) {
+    return <Navigate to={workspaceLogin} replace />;
   }
 
   // Redirect non-staff roles to their specific portals
@@ -46,9 +58,9 @@ export function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         <TopNavbar onMenuClick={() => setIsMobileSidebarOpen(true)} />
         <main className="flex-1 overflow-y-auto">
-          <div className={`${isStaff ? "px-6 py-8" : "max-w-[1600px] mx-auto"}`}>
+          <ScrollReveal key={location.pathname} className={`${isStaff ? "px-6 py-8" : "max-w-[1600px] mx-auto"}`}>
             <Outlet />
-          </div>
+          </ScrollReveal>
         </main>
       </div>
     </div>

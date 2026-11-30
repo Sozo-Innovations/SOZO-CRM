@@ -5,7 +5,7 @@ let socket: Socket | null = null;
 export const initSocket = (userId: string) => {
   if (socket) return socket;
 
-  const serverUrl = import.meta.env.VITE_API_URL || "https://globxplore-2.onrender.com";
+  const serverUrl = (import.meta.env.VITE_API_URL || "https://globxplore-2.onrender.com").replace(/\/api(?:\/v\d+)?\/?$/, "");
   socket = io(serverUrl);
 
   socket.on("connect", () => {

@@ -3,6 +3,7 @@ import { Plus, Search, Mail, Phone, BarChart3, Trash2, Loader2, ChevronDown, Che
 import { AddAgentModal } from "../components/modals/AddAgentModal";
 import { Link } from "react-router";
 import { amApi, userApi } from "../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 const STATUS_OPTIONS = [
   { value: "not_visited", label: "Not Visited", color: "text-slate-600 bg-slate-50" },
@@ -125,7 +126,7 @@ export function AgentsPage() {
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex-1 min-w-[200px] relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6B7280]" />
-            <input
+            <SmoothInput
               type="text"
               placeholder="Search agents by name, email..."
               value={searchTerm}

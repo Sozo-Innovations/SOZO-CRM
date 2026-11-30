@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Plus, Search, Mail, Phone, ShieldCheck, Trash2 } from "lucide-react";
 import { userApi } from "../../lib/api";
 import { AddAgentManagerModal } from "../components/modals/AddAgentManagerModal";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AgentManagersPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -48,7 +49,7 @@ export function AgentManagersPage() {
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex-1 min-w-[200px] relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#6B7280]" />
-            <input
+            <SmoothInput
               type="text"
               placeholder="Search managers..."
               value={searchTerm}

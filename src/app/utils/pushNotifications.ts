@@ -9,7 +9,7 @@
  *  - Unsubscribing
  */
 
-const BASE_URL = 'http://localhost:4000/api';
+const BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 // ---------------------------------------------------------------------------
 // Helpers

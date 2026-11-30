@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { UserPlus, CheckCircle2, XCircle, Clock, Eye, Loader2, Search, Trash2 } from "lucide-react";
 import { alumniManagerApi, userApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniRegistrationsPage() {
   const [loading, setLoading] = useState(true);
@@ -98,7 +99,7 @@ export function AlumniRegistrationsPage() {
           
           <div className="relative w-full max-w-sm">
             <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input 
+            <SmoothInput 
               type="text"
               placeholder="Search by name or university..."
               value={searchQuery}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { User, MapPin, Briefcase, Clock, FileText, Loader2, Save } from "lucide-react";
 import { alumniApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -82,7 +83,7 @@ export function AlumniProfilePage() {
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase mb-2">
                   <Briefcase className="w-4 h-4" /> Current Role
                 </label>
-                <input 
+                <SmoothInput 
                   type="text" 
                   value={alumniDetails.currentWorkingRole || ''} 
                   onChange={(e) => setProfile({...profile, alumniDetails: { ...alumniDetails, currentWorkingRole: e.target.value }})}
@@ -93,7 +94,7 @@ export function AlumniProfilePage() {
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase mb-2">
                   <Clock className="w-4 h-4" /> Availability
                 </label>
-                <input 
+                <SmoothInput 
                   type="text" 
                   value={alumniDetails.availability || ''} 
                   onChange={(e) => setProfile({...profile, alumniDetails: { ...alumniDetails, availability: e.target.value }})}
@@ -104,7 +105,7 @@ export function AlumniProfilePage() {
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase mb-2">
                   <MapPin className="w-4 h-4" /> Living Location
                 </label>
-                <input 
+                <SmoothInput 
                   type="text" 
                   value={alumniDetails.livingLocation || ''} 
                   onChange={(e) => setProfile({...profile, alumniDetails: { ...alumniDetails, livingLocation: e.target.value }})}
@@ -115,7 +116,7 @@ export function AlumniProfilePage() {
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase mb-2">
                   <Briefcase className="w-4 h-4" /> Work Location
                 </label>
-                <input 
+                <SmoothInput 
                   type="text" 
                   value={alumniDetails.workLocation || ''} 
                   onChange={(e) => setProfile({...profile, alumniDetails: { ...alumniDetails, workLocation: e.target.value }})}

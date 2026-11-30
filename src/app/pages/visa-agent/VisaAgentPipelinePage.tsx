@@ -2,6 +2,7 @@ import { Search, Plus, Filter, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { visaAgentApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 const stages = [
   { id: "client_created", name: "Client Created", color: "bg-slate-500" },
@@ -65,7 +66,7 @@ export function VisaAgentPipelinePage() {
       <div className="flex items-center gap-4 bg-white p-4 rounded-[32px] border border-[#E5E7EB] shadow-sm">
         <div className="flex-1 relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-          <input
+          <SmoothInput
             type="text"
             placeholder="Search clients in pipeline..."
             value={search}

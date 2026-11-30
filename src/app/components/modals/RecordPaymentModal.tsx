@@ -1,5 +1,6 @@
 import { X, Loader2, CreditCard, DollarSign, User, Calendar } from "lucide-react";
 import { useState } from "react";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface RecordPaymentModalProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export function RecordPaymentModal({ isOpen, onClose, onSuccess }: RecordPayment
             <label className="block text-sm font-medium text-[#111827] mb-2">Student GX ID *</label>
             <div className="relative">
               <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-              <input
+              <SmoothInput
                 type="text"
                 required
                 value={formData.studentId}
@@ -66,7 +67,7 @@ export function RecordPaymentModal({ isOpen, onClose, onSuccess }: RecordPayment
             <label className="block text-sm font-medium text-[#111827] mb-2">Amount ($) *</label>
             <div className="relative">
               <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-              <input
+              <SmoothInput
                 type="number"
                 required
                 value={formData.amount}
@@ -95,7 +96,7 @@ export function RecordPaymentModal({ isOpen, onClose, onSuccess }: RecordPayment
               <label className="block text-sm font-medium text-[#111827] mb-2">Date</label>
               <div className="relative">
                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-                <input
+                <SmoothInput
                   type="date"
                   required
                   value={formData.date}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X, Loader2, PhoneCall, UserPlus } from "lucide-react";
 import { amApi, leadApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AddFollowUpModalProps {
   isOpen: boolean;
@@ -97,7 +98,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Name *</label>
-                <input 
+                <SmoothInput 
                   type="text" required
                   value={telecallerFormData.name}
                   onChange={(e) => setTelecallerFormData({...telecallerFormData, name: e.target.value})}
@@ -106,7 +107,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Email</label>
-                <input 
+                <SmoothInput 
                   type="email"
                   value={telecallerFormData.email}
                   onChange={(e) => setTelecallerFormData({...telecallerFormData, email: e.target.value})}
@@ -115,7 +116,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Phone *</label>
-                <input 
+                <SmoothInput 
                   type="text" required
                   value={telecallerFormData.phone}
                   onChange={(e) => setTelecallerFormData({...telecallerFormData, phone: e.target.value})}
@@ -138,7 +139,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Next Follow-up</label>
-                <input 
+                <SmoothInput 
                   type="date"
                   required={telecallerFormData.status === "Follow-up scheduled"}
                   value={telecallerFormData.followUpDate}
@@ -163,19 +164,19 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
                 <UserPlus className="w-3 h-3" /> Lead Details
               </p>
               <div className="grid grid-cols-1 gap-3">
-                <input 
+                <SmoothInput 
                   placeholder="Country"
                   value={telecallerFormData.country}
                   onChange={(e) => setTelecallerFormData({...telecallerFormData, country: e.target.value})}
                   className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 />
-                <input 
+                <SmoothInput 
                   placeholder="Course (e.g. MBA)"
                   value={telecallerFormData.course}
                   onChange={(e) => setTelecallerFormData({...telecallerFormData, course: e.target.value})}
                   className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 />
-                <input 
+                <SmoothInput 
                   placeholder="Intake (e.g. 2026)"
                   value={telecallerFormData.intake}
                   onChange={(e) => setTelecallerFormData({...telecallerFormData, intake: e.target.value})}
@@ -231,7 +232,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
               <label className="block text-sm font-medium text-[#111827] mb-2">
                 {formData.targetModel} ID *
               </label>
-              <input
+              <SmoothInput
                 type="text"
                 required
                 placeholder={`Enter ${formData.targetModel} ID`}
@@ -246,7 +247,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
             <label className="block text-sm font-medium text-[#111827] mb-2">
               Title *
             </label>
-            <input
+            <SmoothInput
               type="text"
               required
               placeholder="e.g. Follow up with ABC Travels"
@@ -261,7 +262,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
               <label className="block text-sm font-medium text-[#111827] mb-2">
                 Date *
               </label>
-              <input
+              <SmoothInput
                 type="date"
                 required
                 value={formData.date}
@@ -273,7 +274,7 @@ export function AddFollowUpModal({ isOpen, onClose, onSuccess }: AddFollowUpModa
               <label className="block text-sm font-medium text-[#111827] mb-2">
                 Time *
               </label>
-              <input
+              <SmoothInput
                 type="time"
                 required
                 value={formData.time}

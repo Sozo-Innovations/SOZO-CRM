@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { CreditCard, DollarSign, Building2, TrendingUp, CheckCircle2, Clock } from "lucide-react";
 import { alumniApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniStudentPaymentsPage() {
   const [loading, setLoading] = useState(true);
@@ -131,7 +132,7 @@ export function AlumniStudentPaymentsPage() {
           <form onSubmit={handleUpdateBank} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-500 uppercase">Account Name</label>
-              <input 
+              <SmoothInput 
                 name="accountName"
                 type="text" 
                 defaultValue={profile?.alumniDetails?.payoutBankDetails?.accountName || ""} 
@@ -140,7 +141,7 @@ export function AlumniStudentPaymentsPage() {
             </div>
             <div>
               <label className="text-xs font-bold text-slate-500 uppercase">Account Number</label>
-              <input 
+              <SmoothInput 
                 name="accountNumber"
                 type="text" 
                 defaultValue={profile?.alumniDetails?.payoutBankDetails?.accountNumber || ""} 
@@ -150,7 +151,7 @@ export function AlumniStudentPaymentsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">Bank</label>
-                <input 
+                <SmoothInput 
                   name="bankName"
                   type="text" 
                   defaultValue={profile?.alumniDetails?.payoutBankDetails?.bankName || ""} 
@@ -159,7 +160,7 @@ export function AlumniStudentPaymentsPage() {
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-500 uppercase">IFSC</label>
-                <input 
+                <SmoothInput 
                   name="ifscCode"
                   type="text" 
                   defaultValue={profile?.alumniDetails?.payoutBankDetails?.ifscCode || ""} 

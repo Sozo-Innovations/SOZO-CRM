@@ -3,6 +3,7 @@ import { NotificationBell } from "../notifications/NotificationBell";
 import { Link } from "react-router";
 import { useState, useEffect } from "react";
 import { visaAgentApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function VisaAgentTopNavbar() {
   const [profile, setProfile] = useState<any>(null);
@@ -30,7 +31,7 @@ export function VisaAgentTopNavbar() {
         <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
           <Search className="w-4 h-4 text-slate-400" />
         </div>
-        <input
+        <SmoothInput
           type="text"
           placeholder="Search for clients, applications..."
           className="w-full pl-10 pr-12 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"

@@ -48,7 +48,7 @@ export function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
 
   const navItemsByRole: Record<string, any[]> = {
     ADMIN: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard },
+      { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { path: "/analytics", label: "Analytics", icon: BarChart3 },
       { path: "/users", label: "Users", icon: Users },
       { path: "/leads", label: "Leads", icon: PhoneCall },
@@ -56,28 +56,27 @@ export function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
       { path: "/settings", label: "Settings", icon: Settings },
     ],
     AGENT_MANAGER: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard },
+      { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { path: "/agents", label: "My Agents", icon: UserCheck },
       { path: "/students", label: "My Students", icon: GraduationCap },
       { path: "/follow-ups", label: "Follow-ups", icon: Clock },
       { path: "/settings", label: "Settings", icon: Settings },
     ],
     AGENT: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard },
+      { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { path: "/pipeline", label: "Add Student", icon: KanbanSquare },
       { path: "/students", label: "My Students", icon: GraduationCap },
       { path: "/commissions", label: "Commissions", icon: CreditCard },
     ],
     COUNSELLOR: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard },
-      { path: "/leads", label: "Leads", icon: PhoneCall },
+      { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { path: "/students", label: "My Students", icon: GraduationCap },
       { path: "/pipeline", label: "Pipeline", icon: KanbanSquare },
       { path: "/messages", label: "Chats", icon: MessageSquare },
       { path: "/webinars", label: "Webinars", icon: Video },
     ],
     TELECALLER: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard },
+      { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { path: "/leads", label: "Leads", icon: PhoneCall },
       { path: "/follow-ups", label: "Follow-ups", icon: Clock },
     ],

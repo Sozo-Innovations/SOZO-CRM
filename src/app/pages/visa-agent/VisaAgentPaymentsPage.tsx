@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { CreditCard, Search, Loader2, ArrowUpRight, CheckCircle2, Download } from "lucide-react";
 import { visaAgentApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function VisaAgentPaymentsPage() {
   const [loading, setLoading] = useState(true);
@@ -100,7 +101,7 @@ export function VisaAgentPaymentsPage() {
           
           <div className="relative w-full max-w-sm">
             <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input 
+            <SmoothInput 
               type="text"
               placeholder="Search payments..."
               value={searchQuery}

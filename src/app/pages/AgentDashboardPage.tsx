@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 import React, { useState } from 'react';
 import {
@@ -298,9 +299,9 @@ export function AgentDashboardPage() {
                 toast.error(err.message || "Failed to add lead");
               }
             }}>
-              <input name="name" type="text" placeholder="Full Name *" required className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-sm placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/50" />
-              <input name="email" type="email" placeholder="Email Address (Optional)" className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-sm placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/50" />
-              <input name="phone" type="text" placeholder="Contact Number *" required className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-sm placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/50" />
+              <SmoothInput name="name" type="text" placeholder="Full Name *" required className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-sm placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/50" />
+              <SmoothInput name="email" type="email" placeholder="Email Address (Optional)" className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-sm placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/50" />
+              <SmoothInput name="phone" type="text" placeholder="Contact Number *" required className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-sm placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/50" />
               <button type="submit" className="w-full py-2.5 bg-white text-[#4F46E5] font-black rounded-xl text-sm hover:bg-gray-50 transition-colors shadow-md mt-2">
                 Submit Details
               </button>

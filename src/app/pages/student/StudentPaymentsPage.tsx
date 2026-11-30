@@ -113,7 +113,7 @@ export function StudentPaymentsPage() {
          }
 
          const options = {
-            key: orderData.key || "rzp_live_SdqWyTY0C7UH7A",
+            key: orderData.razorpayKeyId,
             amount: razorpayOrder.amount || orderData.amount || (due.rawAmount * 100),
             currency: razorpayOrder.currency || orderData.currency || "INR",
             name: "GlobXplore",
@@ -151,6 +151,8 @@ export function StudentPaymentsPage() {
                }
             }
          };
+
+         if (!options.key) throw new Error("Razorpay credentials are not configured for this workspace.");
 
          const paymentObject = new (window as any).Razorpay(options);
          paymentObject.on("payment.failed", function (response: any) {

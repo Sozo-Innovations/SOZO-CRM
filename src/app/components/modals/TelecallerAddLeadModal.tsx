@@ -2,6 +2,7 @@ import { X, Loader2, User, Phone, Mail, UserRoundMinus, UserRoundPlus } from "lu
 import { useEffect, useMemo, useState } from "react";
 import { leadApi } from "../../../lib/api";
 import { adminApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface TelecallerAddLeadModalProps {
   isOpen: boolean;
@@ -128,7 +129,7 @@ export function TelecallerAddLeadModal({ isOpen, onClose, onSuccess }: Telecalle
               <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Full Name *</label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="text"
                   required
                   value={formData.name}
@@ -143,7 +144,7 @@ export function TelecallerAddLeadModal({ isOpen, onClose, onSuccess }: Telecalle
               <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Phone *</label>
               <div className="relative">
                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="tel"
                   required
                   value={formData.phone}
@@ -158,7 +159,7 @@ export function TelecallerAddLeadModal({ isOpen, onClose, onSuccess }: Telecalle
               <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Email</label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -170,7 +171,7 @@ export function TelecallerAddLeadModal({ isOpen, onClose, onSuccess }: Telecalle
 
             <div>
               <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Course / Interest (optional)</label>
-              <input
+              <SmoothInput
                 type="text"
                 value={formData.course}
                 onChange={(e) => setFormData({ ...formData, course: e.target.value })}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { PhoneCall, CheckCircle2, UserPlus, X } from "lucide-react";
 import { leadApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface EditLeadModalProps {
   isOpen: boolean;
@@ -74,7 +75,7 @@ export function EditLeadModal({ isOpen, onClose, onSuccess, lead }: EditLeadModa
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Name</label>
-              <input 
+              <SmoothInput 
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({...formData, name: e.target.value})}
@@ -83,7 +84,7 @@ export function EditLeadModal({ isOpen, onClose, onSuccess, lead }: EditLeadModa
             </div>
             <div>
               <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Email</label>
-              <input 
+              <SmoothInput 
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({...formData, email: e.target.value})}
@@ -92,7 +93,7 @@ export function EditLeadModal({ isOpen, onClose, onSuccess, lead }: EditLeadModa
             </div>
             <div>
               <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Phone</label>
-              <input 
+              <SmoothInput 
                 type="text"
                 value={formData.phone}
                 onChange={(e) => setFormData({...formData, phone: e.target.value})}
@@ -116,7 +117,7 @@ export function EditLeadModal({ isOpen, onClose, onSuccess, lead }: EditLeadModa
             </div>
             <div>
               <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Next Follow-up</label>
-              <input 
+              <SmoothInput 
                 type="date"
                 value={formData.followUpDate}
                 onChange={(e) => setFormData({...formData, followUpDate: e.target.value})}
@@ -140,19 +141,19 @@ export function EditLeadModal({ isOpen, onClose, onSuccess, lead }: EditLeadModa
               <UserPlus className="w-3 h-3" /> Lead Details
             </p>
             <div className="grid grid-cols-1 gap-3">
-              <input 
+              <SmoothInput 
                 placeholder="Country"
                 value={formData.country}
                 onChange={(e) => setFormData({...formData, country: e.target.value})}
                 className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
               />
-              <input 
+              <SmoothInput 
                 placeholder="Course (e.g. MBA)"
                 value={formData.course}
                 onChange={(e) => setFormData({...formData, course: e.target.value})}
                 className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
               />
-              <input 
+              <SmoothInput 
                 placeholder="Intake (e.g. 2026)"
                 value={formData.intake}
                 onChange={(e) => setFormData({...formData, intake: e.target.value})}

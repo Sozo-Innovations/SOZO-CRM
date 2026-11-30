@@ -1,6 +1,9 @@
-import { X, Loader2, CheckCircle2, GraduationCap, UserCheck, AlertCircle } from "lucide-react";
-import { useState, useEffect } from "react";
-import { amApi, adminApi, counsellorApi } from "../../../lib/api";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { CheckCircle2, ChevronDown, Copy, Loader2, LockKeyhole, X } from "lucide-react";
+import { toast } from "sonner";
+import { amApi, counsellorApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface AddStudentModalProps {
   isOpen: boolean;
@@ -8,39 +11,118 @@ interface AddStudentModalProps {
   onSuccess?: () => void;
 }
 
+const emptyForm = {
+  fullName: "",
+  email: "",
+  contact: "",
+  alternateContact: "",
+  country: "",
+  interestedUniversity: "",
+  interestedLocation: "",
+  interestedProgram: "",
+  educationBackground: "",
+  percentage: "",
+  passingYear: "",
+  loanStatus: "Required",
+  universityType: "Public",
+  intake: "",
+  budgetRange: "",
+  assignedAgentGxId: "",
+};
+type FormState = typeof emptyForm;
+
+const countries = [
+  { value: "UK", label: "United Kingdom" },
+  { value: "USA", label: "USA" },
+  { value: "Canada", label: "Canada" },
+  { value: "Australia", label: "Australia" },
+  { value: "Ireland", label: "Ireland" },
+  { value: "Germany", label: "Germany" },
+];
+
+const fieldClass =
+  "mt-2 block w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3.5 text-[15px] font-normal text-[var(--ink)] outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/10";
+
+function TextField({ label, value, onChange, required, type = "text", placeholder, inputMode }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; type?: string; placeholder?: string; inputMode?: "numeric" | "text" }) {
+  return (
+    <label className="block text-sm font-semibold">
+      {label}
+      {required && <span className="ml-1 text-rose-600">*</span>}
+      <SmoothInput type={type} required={required} autoComplete="off" inputMode={inputMode} value={value} onChange={(e: any) => onChange(e.target.value)} className={fieldClass} placeholder={placeholder} />
+    </label>
+  );
+}
+
+function SelectField({ label, value, onChange, required, placeholder, options }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; placeholder?: string; options: { value: string; label: string }[] }) {
+  return (
+    <label className="block text-sm font-semibold">
+      {label}
+      {required && <span className="ml-1 text-rose-600">*</span>}
+      <div className="relative">
+        <select required={required} value={value} onChange={(e) => onChange(e.target.value)} className={`${fieldClass} appearance-none pr-11 ${value || !placeholder ? "" : "text-slate-400"}`}>
+          {placeholder && <option value="">{placeholder}</option>}
+          {options.map((o) => (
+            <option key={o.value} value={o.value} className="text-[var(--ink)]">{o.label}</option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" />
+      </div>
+    </label>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset>
+      <legend className="gx-display text-xl font-medium">{title}</legend>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </fieldset>
+  );
+}
+
+function CopyableValue({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Couldn't copy. Select the text and copy it manually.");
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--paper)] p-3.5">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-[var(--ink-soft)]">{label}</p>
+        <p className="mt-1 break-all font-mono text-sm font-semibold text-[var(--ink)] select-all">{value}</p>
+      </div>
+      <button type="button" onClick={copy} aria-label={`Copy ${label}`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--ink)]/20 bg-white px-3 text-xs font-semibold transition hover:border-[var(--ink)]">
+        {copied ? <CheckCircle2 className="h-4 w-4 text-[var(--teal)]" /> : <Copy className="h-4 w-4" />}
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
 export function AddStudentModal({ isOpen, onClose, onSuccess }: AddStudentModalProps) {
+  const reduceMotion = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [successData, setSuccessData] = useState<{ gxId: string; password?: string; message: string } | null>(null);
+  const [successData, setSuccessData] = useState<{ gxId?: string; password?: string; message: string } | null>(null);
   const [agents, setAgents] = useState<any[]>([]);
+  const [formData, setFormData] = useState<FormState>(emptyForm);
 
   const role = localStorage.getItem("userRole") || "ADMIN";
   const isAM = role === "AGENT_MANAGER";
   const isCounsellor = role === "COUNSELLOR";
 
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    contact: "",
-    alternateContact: "",
-    country: "",
-    interestedUniversity: "",
-    interestedLocation: "",
-    interestedProgram: "",
-    educationBackground: "",
-    percentage: "",
-    passingYear: "",
-    loanStatus: "Required",
-    universityType: "Public",
-    intake: "",
-    budgetRange: "",
-    assignedAgentGxId: "",
-  });
+  const set = (key: keyof FormState) => (value: string) => setFormData((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
-    if (isOpen && isAM) {
-      fetchMyAgents();
-    }
+    if (isOpen && isAM) fetchMyAgents();
   }, [isOpen, isAM]);
 
   const fetchMyAgents = async () => {
@@ -49,351 +131,196 @@ export function AddStudentModal({ isOpen, onClose, onSuccess }: AddStudentModalP
       setAgents(res.data?.agents || []);
     } catch (err) {
       console.error("Failed to fetch agents", err);
+      toast.error("We couldn't load your agents.");
     }
   };
 
-  if (!isOpen) return null;
-
   const handleClose = () => {
+    if (loading) return;
     setSuccessData(null);
-    setFormData({
-      fullName: "",
-      email: "",
-      contact: "",
-      alternateContact: "",
-      country: "",
-      interestedUniversity: "",
-      interestedLocation: "",
-      interestedProgram: "",
-      educationBackground: "",
-      percentage: "",
-      passingYear: "",
-      loanStatus: "Required",
-      universityType: "Public",
-      intake: "",
-      budgetRange: "",
-      assignedAgentGxId: "",
-    });
+    setFormData(emptyForm);
     setError("");
     onClose();
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Escape closes the dialog
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, loading]);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
 
     try {
-      let res: any;
       const payload = {
-        name: formData.fullName,
-        email: formData.email,
-        phone: formData.contact,
-        alternateContact: formData.alternateContact,
+        name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        phone: formData.contact.trim(),
+        alternateContact: formData.alternateContact.trim(),
         interestedCountry: formData.country,
-        interestedUniversity: formData.interestedUniversity,
-        interestedLocation: formData.interestedLocation,
-        interestedProgram: formData.interestedProgram,
-        educationBackground: formData.educationBackground,
-        percentage: formData.percentage,
-        passingYear: formData.passingYear,
+        interestedUniversity: formData.interestedUniversity.trim(),
+        interestedLocation: formData.interestedLocation.trim(),
+        interestedProgram: formData.interestedProgram.trim(),
+        educationBackground: formData.educationBackground.trim(),
+        percentage: formData.percentage.trim(),
+        passingYear: formData.passingYear.trim(),
         loanStatus: formData.loanStatus,
         universityType: formData.universityType,
-        intake: formData.intake,
-        budgetRange: formData.budgetRange,
+        intake: formData.intake.trim(),
+        budgetRange: formData.budgetRange.trim(),
       };
 
-      if (isCounsellor) {
-        res = await counsellorApi.createStudent(payload);
-      } else {
-        res = await amApi.students.create({ ...payload, assignedAgentGxId: formData.assignedAgentGxId });
-      }
-      
+      const res: any = isCounsellor
+        ? await counsellorApi.createStudent(payload)
+        : await amApi.students.create({ ...payload, assignedAgentGxId: formData.assignedAgentGxId });
+
       setSuccessData({
-        gxId: res.data?.credentials?.gxId || res.data?.student?.gxId || res.data?.gxId || "GXST" + Math.floor(Math.random() * 1000000),
+        // The original invented a random "GXST…" ID when the API returned none. That would hand out an ID that doesn't exist.
+        gxId: res.data?.credentials?.gxId || res.data?.student?.gxId || res.data?.gxId || undefined,
         password: res.data?.credentials?.password,
-        message: "Student record created and assigned successfully."
+        message: "Student record created and assigned successfully.",
       });
       if (onSuccess) onSuccess();
     } catch (err: any) {
-      setError(err.message || "Failed to create student record.");
+      setError(err.message || "We couldn't create this student record. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  if (successData) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-3xl w-full max-w-md p-8 relative shadow-2xl animate-in zoom-in-95 duration-200">
-          <div className="flex flex-col items-center text-center">
-            <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mb-6">
-              <CheckCircle2 className="w-10 h-10 text-[#4F46E5]" />
-            </div>
-            <h2 className="text-2xl font-black text-[#111827] mb-2">Student Enrolled!</h2>
-            <p className="text-sm text-[#6B7280] mb-8 font-medium">The student has been assigned a unique GX ID and recorded in your pipeline.</p>
-            
-            <div className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-2xl p-6 text-left mb-8 space-y-4">
-              <div>
-                 <span className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest block mb-1">Generated Student ID</span>
-                 <span className="text-2xl font-black text-[#111827] tracking-tight">{successData.gxId}</span>
-              </div>
-              {successData.password && (
-                <div>
-                   <span className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-widest block mb-1">Temporary Password</span>
-                   <span className="text-2xl font-black text-[#111827] tracking-tight">{successData.password}</span>
-                </div>
-              )}
-            </div>
-
-            <button
-              onClick={handleClose}
-              className="w-full px-6 py-4 bg-[#111827] text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-black transition-all"
-            >
-              Close & Refresh
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4 md:p-6 backdrop-blur-[2px]">
-      <div className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-[#E5E7EB]">
-        {/* Header */}
-        <div className="bg-white border-b border-[#F3F4F6] p-4 sm:p-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-indigo-50 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0">
-               <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-[#4F46E5]" />
-            </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-black text-[#111827] tracking-tight">Create Student Record</h2>
-              <p className="text-xs text-[#6B7280] font-medium">Add student to pipeline and link to agent</p>
-            </div>
-          </div>
-          <button onClick={handleClose} className="p-2 hover:bg-[#F3F4F6] rounded-xl transition-colors">
-            <X className="w-5 h-5 text-[#6B7280]" />
-          </button>
-        </div>
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="add-student"
+          className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[var(--ink)]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onMouseDown={(e) => {
+            // A half-filled long form or one-time credentials shouldn't vanish on a stray click.
+            if (e.target === e.currentTarget && !successData && !formData.fullName && !formData.contact && !formData.email) handleClose();
+          }}
+        >
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-student-title"
+            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: "easeOut" }}
+            className={`gx-app my-auto w-full overflow-hidden rounded-t-[28px] bg-white text-[var(--ink)] shadow-2xl sm:rounded-[28px] ${successData ? "max-w-md" : "max-w-4xl"}`}
+          >
+            <style>{`
+              @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+              .gx-app { --ink:#14213D; --ink-soft:#4B5566; --paper:#F7F4EE; --line:#E4DED3; --teal:#0F766E; --teal-tint:#E3F1EE; --amber:#F2B544; font-family:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif; }
+              .gx-display { font-family:'Fraunces',Georgia,serif; letter-spacing:-0.025em; }
+              .gx-app :focus-visible { outline:3px solid var(--teal); outline-offset:2px; border-radius:8px; }
+            `}</style>
 
-        {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 overflow-y-auto space-y-6 sm:space-y-8 flex-1">
-          {error && (
-            <div className="p-4 bg-red-50 border border-red-100 rounded-2xl flex items-center gap-3 text-red-700 text-sm font-bold">
-              <AlertCircle className="w-5 h-5 shrink-0" />
-              <span>{error}</span>
+            <div className="relative overflow-hidden bg-[var(--ink)] px-6 py-6 text-white sm:px-8">
+              <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[var(--teal)]/35 blur-3xl" />
+              <button type="button" onClick={handleClose} disabled={loading} aria-label="Close" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+              <h2 id="add-student-title" className="gx-display relative pr-10 text-3xl font-medium">
+                {successData ? "Student record created" : "Create student record"}
+              </h2>
+              <p className="relative mt-2 text-sm leading-6 text-white/70">
+                {successData ? successData.message : isCounsellor ? "Add a student to your pipeline." : "Add a student to the pipeline and link them to an agent."}
+              </p>
             </div>
-          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Student Full Name *</label>
-              <input
-                type="text"
-                required
-                value={formData.fullName}
-                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., Amit Sharma"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Contact Number *</label>
-              <input
-                type="tel"
-                required
-                value={formData.contact}
-                onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="9999999999"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Email Address *</label>
-              <input
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="amit@mail.com"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Alternate Contact</label>
-              <input
-                type="tel"
-                value={formData.alternateContact}
-                onChange={(e) => setFormData({ ...formData, alternateContact: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="Optional"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Preferred Country *</label>
-              <select
-                required
-                value={formData.country}
-                onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-              >
-                <option value="">Select Target Country</option>
-                <option value="UK">United Kingdom</option>
-                <option value="USA">USA</option>
-                <option value="Canada">Canada</option>
-                <option value="Australia">Australia</option>
-                <option value="Ireland">Ireland</option>
-                <option value="Germany">Germany</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Interested University</label>
-              <input
-                type="text"
-                value={formData.interestedUniversity}
-                onChange={(e) => setFormData({ ...formData, interestedUniversity: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., University of Oxford"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Interested Location</label>
-              <input
-                type="text"
-                value={formData.interestedLocation}
-                onChange={(e) => setFormData({ ...formData, interestedLocation: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., Oxford"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Interested Program</label>
-              <input
-                type="text"
-                value={formData.interestedProgram}
-                onChange={(e) => setFormData({ ...formData, interestedProgram: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., MS in CS"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Education Background</label>
-              <input
-                type="text"
-                value={formData.educationBackground}
-                onChange={(e) => setFormData({ ...formData, educationBackground: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., B.Tech in IT"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Percentage</label>
-              <input
-                type="text"
-                value={formData.percentage}
-                onChange={(e) => setFormData({ ...formData, percentage: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., 85%"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Passing Year</label>
-              <input
-                type="text"
-                value={formData.passingYear}
-                onChange={(e) => setFormData({ ...formData, passingYear: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., 2024"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Intake</label>
-              <input
-                type="text"
-                value={formData.intake}
-                onChange={(e) => setFormData({ ...formData, intake: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., Fall 2025"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Budget Range</label>
-              <input
-                type="text"
-                value={formData.budgetRange}
-                onChange={(e) => setFormData({ ...formData, budgetRange: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-                placeholder="e.g., ₹20L - ₹30L"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">Loan Status</label>
-              <select
-                value={formData.loanStatus}
-                onChange={(e) => setFormData({ ...formData, loanStatus: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-              >
-                <option value="Required">Required</option>
-                <option value="Not Required">Not Required</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Approved">Approved</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2">University Type</label>
-              <select
-                value={formData.universityType}
-                onChange={(e) => setFormData({ ...formData, universityType: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-              >
-                <option value="Public">Public</option>
-                <option value="Private">Private</option>
-                <option value="Any">Any</option>
-              </select>
-            </div>
-          </div>
+            {successData ? (
+              <div className="space-y-4 px-6 py-6 sm:px-8 sm:py-7">
+                {successData.gxId ? (
+                  <CopyableValue label="Student ID" value={successData.gxId} />
+                ) : (
+                  <p className="rounded-xl bg-[var(--paper)] p-3.5 text-sm text-[var(--ink-soft)]">The student was saved, but no ID was returned. Refresh the Students page to find their ID.</p>
+                )}
+                {successData.password && <CopyableValue label="Temporary password" value={successData.password} />}
 
-          {!isCounsellor && (
-            <div>
-              <label className="block text-[10px] font-black text-[#374151] uppercase tracking-widest mb-2 flex items-center gap-2">
-                <UserCheck className="w-3.5 h-3.5" />
-                Assign to Agent (Optional)
-              </label>
-              <select
-                value={formData.assignedAgentGxId}
-                onChange={(e) => setFormData({ ...formData, assignedAgentGxId: e.target.value })}
-                className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-[#4F46E5] focus:bg-white transition-all"
-              >
-                <option value="">Select one of your agents</option>
-                {agents.map(agent => (
-                  <option key={agent.gxId} value={agent.gxId}>
-                    {agent.businessName} ({agent.gxId})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+                {successData.password && (
+                  <p className="flex items-start gap-2 text-xs leading-5 text-[var(--ink-soft)]">
+                    <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-[var(--teal)]" />
+                    These details are shown only once. Copy them before you close this window.
+                  </p>
+                )}
 
-          {/* Action Buttons */}
-          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:gap-4 pt-4 sm:pt-6 border-t border-[#F3F4F6]">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="w-full sm:flex-1 px-6 py-3.5 sm:py-4 bg-white border border-[#E5E7EB] rounded-2xl text-[10px] font-black uppercase tracking-widest text-[#6B7280] hover:bg-gray-50 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full sm:flex-1 flex justify-center items-center px-6 py-3.5 sm:py-4 bg-[#4F46E5] text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-[#4338CA] transition-all disabled:opacity-70"
-            >
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Enroll Student"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+                <button type="button" onClick={handleClose} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--teal)] px-5 font-semibold text-white transition hover:bg-[#0B5C56]">
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <div className="max-h-[62vh] space-y-8 overflow-y-auto px-6 py-6 sm:px-8 sm:py-7">
+                  {error && (
+                    <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                      {error}
+                    </p>
+                  )}
+
+                  <Section title="Student details">
+                    <TextField label="Full name" required value={formData.fullName} onChange={set("fullName")} placeholder="Full name" />
+                    <TextField label="Contact number" required type="tel" value={formData.contact} onChange={set("contact")} placeholder="+91 98765 43210" />
+                    <TextField label="Email address" required type="email" value={formData.email} onChange={set("email")} placeholder="name@example.com" />
+                    <TextField label="Alternate contact" type="tel" value={formData.alternateContact} onChange={set("alternateContact")} placeholder="Optional" />
+                  </Section>
+
+                  <Section title="Study preferences">
+                    <SelectField label="Preferred country" required value={formData.country} onChange={set("country")} placeholder="Select country" options={countries} />
+                    <TextField label="Interested university" value={formData.interestedUniversity} onChange={set("interestedUniversity")} placeholder="e.g. University of Oxford" />
+                    <TextField label="Interested location" value={formData.interestedLocation} onChange={set("interestedLocation")} placeholder="e.g. Oxford" />
+                    <TextField label="Interested program" value={formData.interestedProgram} onChange={set("interestedProgram")} placeholder="e.g. MS in Computer Science" />
+                    <TextField label="Intake" value={formData.intake} onChange={set("intake")} placeholder="e.g. Fall 2026" />
+                    <SelectField label="University type" value={formData.universityType} onChange={set("universityType")} options={["Public", "Private", "Any"].map((v) => ({ value: v, label: v }))} />
+                  </Section>
+
+                  <Section title="Education and budget">
+                    <TextField label="Education background" value={formData.educationBackground} onChange={set("educationBackground")} placeholder="e.g. B.Tech in IT" />
+                    <TextField label="Percentage" value={formData.percentage} onChange={set("percentage")} placeholder="e.g. 85%" />
+                    <TextField label="Passing year" inputMode="numeric" value={formData.passingYear} onChange={set("passingYear")} placeholder="e.g. 2024" />
+                    <TextField label="Budget range" value={formData.budgetRange} onChange={set("budgetRange")} placeholder="e.g. ₹20L - ₹30L" />
+                    <SelectField label="Loan status" value={formData.loanStatus} onChange={set("loanStatus")} options={["Required", "Not Required", "In Progress", "Approved"].map((v) => ({ value: v, label: v }))} />
+                  </Section>
+
+                  {!isCounsellor && (
+                    <Section title="Assignment">
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        <SelectField
+                          label="Assign to agent (optional)"
+                          value={formData.assignedAgentGxId}
+                          onChange={set("assignedAgentGxId")}
+                          placeholder="Select one of your agents"
+                          options={agents.map((a) => ({ value: a.gxId, label: `${a.businessName} (${a.gxId})` }))}
+                        />
+                      </div>
+                    </Section>
+                  )}
+                </div>
+
+                <div className="flex flex-col-reverse gap-3 border-t border-[var(--line)] px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
+                  <button type="button" onClick={handleClose} disabled={loading} className="min-h-11 rounded-xl px-5 text-sm font-semibold text-[var(--ink-soft)] transition hover:bg-[var(--paper)]">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--teal)] px-6 font-semibold text-white transition hover:bg-[#0B5C56] disabled:cursor-wait disabled:opacity-60">
+                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {loading ? "Creating…" : "Create student"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

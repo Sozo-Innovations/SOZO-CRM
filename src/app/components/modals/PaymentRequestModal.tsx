@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X, CreditCard, Loader2, Search, Calendar, DollarSign, FileText, Plus } from "lucide-react";
 import { paymentApi, adminApi } from "../../../lib/api";
 import { toast } from "sonner";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface PaymentRequestModalProps {
   onClose: () => void;
@@ -113,7 +114,7 @@ export function PaymentRequestModal({ onClose, onSuccess }: PaymentRequestModalP
               <div className="space-y-3">
                 <div className="relative">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
+                  <SmoothInput
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -174,7 +175,7 @@ export function PaymentRequestModal({ onClose, onSuccess }: PaymentRequestModalP
               </label>
               <div className="relative">
                 <FileText className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="text"
                   required
                   value={formData.title}
@@ -191,7 +192,7 @@ export function PaymentRequestModal({ onClose, onSuccess }: PaymentRequestModalP
               </label>
               <div className="relative">
                 <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
+                <SmoothInput
                   type="number"
                   required
                   value={formData.amount}
@@ -209,7 +210,7 @@ export function PaymentRequestModal({ onClose, onSuccess }: PaymentRequestModalP
             </label>
             <div className="relative">
               <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
+              <SmoothInput
                 type="date"
                 value={formData.dueDate}
                 onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}

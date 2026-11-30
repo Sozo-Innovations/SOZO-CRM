@@ -1,26 +1,76 @@
-import { useState, useEffect } from "react";
-import { 
-  PhoneCall, 
-  Clock, 
-  UserPlus, 
-  History, 
-  MoreVertical, 
+import { SmoothInput } from "@/app/components/ui/smooth-input";
+import { useState, useEffect, useMemo, type FormEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  PhoneCall,
+  Clock,
+  UserPlus,
+  History,
   Search,
-  Filter,
+  Phone,
   CheckCircle2,
   AlertCircle,
-  Phone
+  X,
 } from "lucide-react";
 import { leadApi } from "../../lib/api";
 
+type Tab = "new" | "missed" | "old";
+
+const queueStyles = `
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+  .gx-queue {
+    --ink: #14213D;
+    --ink-soft: #4B5566;
+    --paper: #F7F4EE;
+    --line: #E4DED3;
+    --teal: #0F766E;
+    --teal-tint: #E3F1EE;
+    font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  .gx-queue .gx-display {
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+  .gx-queue :focus-visible {
+    outline: 3px solid var(--teal);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+`;
+
+const fieldClass =
+  "w-full rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-sm text-[var(--ink)] outline-none transition focus:border-[var(--teal)] focus:ring-4 focus:ring-[var(--teal)]/15";
+
+const tabs: { id: Tab; label: string; icon: typeof UserPlus; tint: string }[] = [
+  { id: "new", label: "Fresh leads", icon: UserPlus, tint: "bg-[var(--teal)]" },
+  { id: "missed", label: "Missed callbacks", icon: History, tint: "bg-rose-600" },
+  { id: "old", label: "Total queue", icon: Clock, tint: "bg-[var(--ink)]" },
+];
+
+const statusTone: Record<string, string> = {
+  New: "bg-[var(--teal-tint)] text-[var(--teal)]",
+  Contacted: "bg-sky-50 text-sky-800",
+  Interested: "bg-emerald-50 text-emerald-800",
+  "Not interested": "bg-slate-100 text-slate-700",
+  "Call not answered": "bg-rose-50 text-rose-700",
+  "Follow-up scheduled": "bg-amber-50 text-amber-800",
+};
+
+function isOverdue(lead: any) {
+  return Boolean(lead.followUpDate) && new Date(lead.followUpDate).getTime() < Date.now();
+}
+
 export function QueuePage() {
-  const [activeTab, setActiveTab] = useState<"new" | "missed" | "old">("new");
+  const reduce = useReducedMotion();
+  const [activeTab, setActiveTab] = useState<Tab>("new");
+  const [searchTerm, setSearchTerm] = useState("");
   const [queue, setQueue] = useState({
     newLeads: [],
     missedFollowups: [],
-    oldLeads: []
+    oldLeads: [],
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [showLogModal, setShowLogModal] = useState(false);
   const [selectedLead, setSelectedLead] = useState<any>(null);
 
@@ -31,6 +81,7 @@ export function QueuePage() {
   const fetchQueue = async () => {
     try {
       setLoading(true);
+      setLoadError("");
       const res: any = await leadApi.getLeadQueue();
       const data = res.data || res;
       let newLeads = data.newLeads || [];
@@ -40,7 +91,7 @@ export function QueuePage() {
       // If the backend returned a flat array, we filter it locally
       if (Array.isArray(data)) {
         newLeads = data.filter((l: any) => !l.status || l.status === "New");
-        
+
         missedFollowups = data.filter((l: any) => {
           if (l.status === "Call not answered") return true;
           if (l.status === "Follow-up scheduled" && l.followUpDate) {
@@ -49,188 +100,266 @@ export function QueuePage() {
           return false;
         });
 
-        oldLeads = data; // Total Queue shows all leads
+        oldLeads = data; // Total queue shows all leads
       }
 
       setQueue({
         newLeads,
         missedFollowups,
-        oldLeads
+        oldLeads,
       });
     } catch (err) {
       console.error("Failed to fetch queue", err);
+      setLoadError("We couldn't load your queue. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const getActiveList = () => {
-    if (activeTab === "new") return queue.newLeads;
-    if (activeTab === "missed") return queue.missedFollowups;
-    return queue.oldLeads;
-  };
+  const activeList = useMemo(() => {
+    const list =
+      activeTab === "new" ? queue.newLeads : activeTab === "missed" ? queue.missedFollowups : queue.oldLeads;
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return list;
+    return list.filter((lead: any) =>
+      [lead.name, lead.phone, lead.country, lead.source]
+        .filter(Boolean)
+        .some((value: string) => String(value).toLowerCase().includes(term)),
+    );
+  }, [activeTab, queue, searchTerm]);
 
   const handleOpenLog = (lead: any) => {
     setSelectedLead(lead);
     setShowLogModal(true);
   };
 
-  if (loading) return <div className="p-6">Loading your work queue...</div>;
+  if (loading) {
+    return (
+      <div className="gx-queue p-4 sm:p-6">
+        <style>{queueStyles}</style>
+        <div role="status" aria-live="polite" className="space-y-4">
+          <span className="sr-only">Loading your work queue…</span>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="h-24 animate-pulse rounded-2xl bg-[var(--paper)]" />
+            ))}
+          </div>
+          <div className="h-80 animate-pulse rounded-2xl bg-[var(--paper)]" />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-4 sm:p-6">
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="gx-queue p-4 text-[var(--ink)] antialiased sm:p-6">
+      <style>{queueStyles}</style>
+
+      {/* Header */}
+      <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#111827] mb-1 text-left">Telecaller Queue</h1>
-          <p className="text-sm text-[#6B7280]">Manage your incoming leads and follow-up sequence</p>
+          <h1 className="gx-display text-3xl font-medium">Telecaller queue</h1>
+          <p className="mt-2 text-sm text-[var(--ink-soft)]">Work through your incoming leads and follow-ups in order.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-            <input
-              type="text"
-              placeholder="Search in queue..."
-              className="pl-10 pr-4 py-2 bg-white border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#4F46E5] w-full sm:w-64"
-            />
-          </div>
-          <button className="p-2 border border-[#E5E7EB] rounded-lg hover:bg-gray-50 transition-colors">
-            <Filter className="w-5 h-5 text-[#4B5563]" />
+        <label className="relative w-full sm:w-72">
+          <span className="sr-only">Search your queue</span>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" aria-hidden="true" />
+          <SmoothInput
+            type="text"
+            value={searchTerm}
+            onChange={(e: any) => setSearchTerm(e.target.value)}
+            placeholder="Search name, phone, country"
+            className={`${fieldClass} pl-10`}
+          />
+        </label>
+      </header>
+
+      {loadError && (
+        <div role="alert" className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+          <p className="flex items-center gap-2 text-sm text-rose-800">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {loadError}
+          </p>
+          <button type="button" onClick={fetchQueue} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-rose-800 hover:bg-rose-100">
+            Retry
           </button>
         </div>
+      )}
+
+      {/* Tabs as summary cards */}
+      <div role="tablist" aria-label="Queue categories" className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {tabs.map(({ id, label, icon: Icon, tint }) => {
+          const isActive = activeTab === id;
+          const count =
+            id === "new" ? queue.newLeads.length : id === "missed" ? queue.missedFollowups.length : queue.oldLeads.length;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={isActive}
+              aria-controls="queue-panel"
+              onClick={() => setActiveTab(id)}
+              className={`group relative overflow-hidden rounded-2xl border p-5 text-left transition duration-300 ${
+                isActive
+                  ? "border-[var(--ink)]/20 bg-white shadow-lg shadow-slate-900/5"
+                  : "border-[var(--line)] bg-white hover:-translate-y-0.5 hover:border-[var(--ink)]/20"
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="queue-tab-indicator"
+                  className={`absolute inset-x-0 top-0 h-1 ${tint}`}
+                  transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+                />
+              )}
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+                    isActive ? `${tint} text-white` : "bg-[var(--paper)] text-[var(--ink-soft)]"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="text-sm font-semibold">{label}</span>
+              </div>
+              <p className="gx-display mt-4 text-3xl font-medium tabular-nums">{count}</p>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Stats Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <button 
-          onClick={() => setActiveTab("new")}
-          className={`p-4 rounded-xl border transition-all text-left ${activeTab === "new" ? 'bg-indigo-50 border-indigo-200 shadow-sm' : 'bg-white border-[#E5E7EB] hover:border-indigo-200'}`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`p-2 rounded-lg ${activeTab === "new" ? 'bg-indigo-600' : 'bg-[#F3F4F6]'}`}>
-              <UserPlus className={`w-5 h-5 ${activeTab === "new" ? 'text-white' : 'text-[#6B7280]'}`} />
-            </div>
-            <span className={`text-sm font-bold ${activeTab === "new" ? 'text-indigo-700' : 'text-[#4B5563]'}`}>Fresh Leads</span>
-          </div>
-          <p className="text-2xl font-black text-[#111827]">{queue.newLeads.length}</p>
-        </button>
-
-        <button 
-          onClick={() => setActiveTab("missed")}
-          className={`p-4 rounded-xl border transition-all text-left ${activeTab === "missed" ? 'bg-red-50 border-red-200 shadow-sm' : 'bg-white border-[#E5E7EB] hover:border-red-200'}`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`p-2 rounded-lg ${activeTab === "missed" ? 'bg-red-600' : 'bg-[#F3F4F6]'}`}>
-              <History className={`w-5 h-5 ${activeTab === "missed" ? 'text-white' : 'text-[#6B7280]'}`} />
-            </div>
-            <span className={`text-sm font-bold ${activeTab === "missed" ? 'text-red-700' : 'text-[#4B5563]'}`}>Missed Callbacks</span>
-          </div>
-          <p className="text-2xl font-black text-[#111827]">{queue.missedFollowups.length}</p>
-        </button>
-
-        <button 
-          onClick={() => setActiveTab("old")}
-          className={`p-4 rounded-xl border transition-all text-left ${activeTab === "old" ? 'bg-blue-50 border-blue-200 shadow-sm' : 'bg-white border-[#E5E7EB] hover:border-blue-200'}`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`p-2 rounded-lg ${activeTab === "old" ? 'bg-blue-600' : 'bg-[#F3F4F6]'}`}>
-              <Clock className={`w-5 h-5 ${activeTab === "old" ? 'text-white' : 'text-[#6B7280]'}`} />
-            </div>
-            <span className={`text-sm font-bold ${activeTab === "old" ? 'text-blue-700' : 'text-[#4B5563]'}`}>Total Queue</span>
-          </div>
-          <p className="text-2xl font-black text-[#111827]">{queue.oldLeads.length}</p>
-        </button>
-      </div>
-
-      {/* Queue List */}
-      <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden shadow-sm">
+      {/* Queue table */}
+      <section id="queue-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#E5E7EB]">
-                <th className="px-6 py-4 text-xs font-bold text-[#4B5563] uppercase tracking-wider">Lead Info</th>
-                <th className="px-6 py-4 text-xs font-bold text-[#4B5563] uppercase tracking-wider">Source & Country</th>
-                <th className="px-6 py-4 text-xs font-bold text-[#4B5563] uppercase tracking-wider">Last Status</th>
-                <th className="px-6 py-4 text-xs font-bold text-[#4B5563] uppercase tracking-wider">Scheduled</th>
-                <th className="px-6 py-4 text-xs font-bold text-[#4B5563] uppercase tracking-wider">Actions</th>
+          <table className="w-full min-w-[760px] text-left">
+            <thead className="bg-[var(--paper)] text-xs font-semibold text-[var(--ink-soft)]">
+              <tr>
+                <th scope="col" className="px-6 py-4">Lead</th>
+                <th scope="col" className="px-6 py-4">Source and country</th>
+                <th scope="col" className="px-6 py-4">Last status</th>
+                <th scope="col" className="px-6 py-4">Scheduled</th>
+                <th scope="col" className="px-6 py-4">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB]">
-              {getActiveList().length > 0 ? (
-                getActiveList().map((lead: any) => (
-                  <tr key={lead._id} className="hover:bg-[#F9FAFB] transition-colors group">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-700 font-bold">
-                          {lead.name ? lead.name[0] : 'L'}
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold text-[#111827]">{lead.name}</p>
-                          <p className="text-xs text-[#6B7280]">{lead.phone}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="text-sm text-[#111827] font-medium">{lead.source}</p>
-                      <p className="text-xs text-[#6B7280]">{lead.country || 'Not Set'}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700">
-                        {lead.status || 'New'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-xs text-[#6B7280]">
-                        <Clock className="w-3.5 h-3.5" />
-                        {lead.followUpDate ? new Date(lead.followUpDate).toLocaleDateString() : 'Immediate'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <button className="flex items-center gap-2 px-3 py-1.5 bg-[#4F46E5] text-white rounded-lg text-xs font-bold hover:bg-[#4338CA] transition-all">
-                          <Phone className="w-3.5 h-3.5" />
-                          Call Now
-                        </button>
-                        <button 
-                          onClick={() => handleOpenLog(lead)}
-                          className="p-1.5 border border-[#E5E7EB] rounded-lg text-[#6B7280] hover:bg-white hover:text-indigo-600 transition-colors"
-                        >
-                          <History className="w-4 h-4" />
-                        </button>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.tbody
+                key={activeTab}
+                initial={reduce ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="divide-y divide-[var(--line)]"
+              >
+                {activeList.length > 0 ? (
+                  activeList.map((lead: any) => {
+                    const overdue = isOverdue(lead);
+                    return (
+                      <tr key={lead._id} className="group transition-colors hover:bg-[var(--paper)]/60">
+                        <td className="whitespace-nowrap px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--teal-tint)] font-semibold text-[var(--teal)]">
+                              {lead.name ? lead.name[0].toUpperCase() : "L"}
+                            </span>
+                            <div>
+                              <p className="text-sm font-semibold">{lead.name}</p>
+                              <p className="text-xs text-[var(--ink-soft)] tabular-nums">{lead.phone}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4">
+                          <p className="text-sm font-medium">{lead.source}</p>
+                          <p className="text-xs text-[var(--ink-soft)]">{lead.country || "Country not set"}</p>
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4">
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusTone[lead.status || "New"] || "bg-slate-100 text-slate-700"}`}>
+                            {lead.status || "New"}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4">
+                          <div className="flex items-center gap-1.5 text-sm">
+                            <Clock className={`h-3.5 w-3.5 ${overdue ? "text-rose-600" : "text-[var(--ink-soft)]"}`} aria-hidden="true" />
+                            {lead.followUpDate ? (
+                              <span className={overdue ? "font-semibold text-rose-700" : "text-[var(--ink-soft)]"}>
+                                {new Date(lead.followUpDate).toLocaleDateString()}
+                                {overdue && <span className="ml-1.5 text-xs">· overdue</span>}
+                              </span>
+                            ) : (
+                              <span className="text-[var(--ink-soft)]">Immediate</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-4">
+                          <div className="flex items-center justify-end gap-2">
+                            {lead.phone ? (
+                              <a
+                                href={`tel:${lead.phone}`}
+                                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--teal)] px-4 text-sm font-semibold text-white transition hover:bg-[#0B5C56]"
+                              >
+                                <Phone className="h-4 w-4" aria-hidden="true" />
+                                Call now
+                              </a>
+                            ) : (
+                              <span className="inline-flex min-h-11 items-center px-3 text-sm text-[var(--ink-soft)]">No number</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenLog(lead)}
+                              aria-label={`Log call for ${lead.name || "lead"}`}
+                              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line)] text-[var(--ink-soft)] transition hover:border-[var(--ink)]/30 hover:text-[var(--ink)]"
+                            >
+                              <History className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-16 text-center">
+                      <div className="flex flex-col items-center">
+                        <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--teal-tint)] text-[var(--teal)]">
+                          <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+                        </span>
+                        <p className="font-semibold">
+                          {searchTerm ? "No leads match your search" : "Queue is clear for this category"}
+                        </p>
+                        <p className="mt-1 text-sm text-[var(--ink-soft)]">
+                          {searchTerm ? "Try a different name, phone number, or country." : "Nothing needs your attention here right now."}
+                        </p>
                       </div>
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center">
-                    <div className="flex flex-col items-center">
-                      <CheckCircle2 className="w-12 h-12 text-green-100 mb-2" />
-                      <p className="text-sm font-medium text-[#6B7280]">Queue is clear for this category</p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
+                )}
+              </motion.tbody>
+            </AnimatePresence>
           </table>
         </div>
-      </div>
+      </section>
 
-      {showLogModal && (
-        <CallLogModal 
-          lead={selectedLead} 
-          onClose={() => setShowLogModal(false)} 
-          onSuccess={() => {
-            setShowLogModal(false);
-            fetchQueue();
-          }} 
-        />
-      )}
+      <AnimatePresence>
+        {showLogModal && selectedLead && (
+          <CallLogModal
+            lead={selectedLead}
+            onClose={() => setShowLogModal(false)}
+            onSuccess={() => {
+              setShowLogModal(false);
+              fetchQueue();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-function CallLogModal({ lead, onClose, onSuccess }: { lead: any, onClose: () => void, onSuccess: () => void }) {
+function CallLogModal({ lead, onClose, onSuccess }: { lead: any; onClose: () => void; onSuccess: () => void }) {
+  const reduce = useReducedMotion();
   const [loading, setLoading] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [formData, setFormData] = useState({
     name: lead.name || "",
     email: lead.email || "",
@@ -240,140 +369,153 @@ function CallLogModal({ lead, onClose, onSuccess }: { lead: any, onClose: () => 
     followUpDate: "",
     country: lead.country || "",
     course: lead.course || "",
-    intake: lead.intake || ""
+    intake: lead.intake || "",
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !loading) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [loading, onClose]);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSaveError("");
     try {
       setLoading(true);
       await leadApi.updateLeadStatus(lead._id, formData);
       onSuccess();
     } catch (err) {
       console.error(err);
-      alert("Failed to update status");
+      setSaveError("We couldn't save this call log. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const set = (key: keyof typeof formData) => (e: any) => setFormData({ ...formData, [key]: e.target.value });
+
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[100] backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-[#E5E7EB]">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-center justify-between">
+    <motion.div
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[var(--ink)]/50 p-4 backdrop-blur-sm"
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={() => !loading && onClose()}
+    >
+      <motion.section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="call-log-title"
+        initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8, scale: 0.98 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        onClick={(e) => e.stopPropagation()}
+        className="my-auto w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl"
+      >
+        <header className="flex items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--paper)] px-6 py-5">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-              <PhoneCall className="w-4 h-4 text-white" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ink)] text-white">
+              <PhoneCall className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 id="call-log-title" className="gx-display text-xl font-medium">Log call</h2>
+              <p className="text-sm text-[var(--ink-soft)]">{lead.name}</p>
             </div>
-            <h2 className="text-lg font-bold text-[#111827]">Log Call: {lead.name}</h2>
           </div>
-          <button onClick={onClose} className="text-[#9CA3AF] hover:text-[#111827] transition-colors">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            aria-label="Close call log"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink-soft)] transition hover:bg-[var(--line)] hover:text-[var(--ink)] disabled:opacity-50"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
-        </div>
-        
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Name</label>
-              <input 
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({...formData, name: e.target.value})}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Email</label>
-              <input 
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({...formData, email: e.target.value})}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Phone</label>
-              <input 
-                type="text"
-                value={formData.phone}
-                onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Update Status</label>
-              <select 
-                value={formData.status}
-                onChange={(e) => setFormData({...formData, status: e.target.value})}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              >
+        </header>
+
+        <form onSubmit={handleSubmit} className="max-h-[78vh] space-y-6 overflow-y-auto p-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">
+              Name
+              <SmoothInput type="text" value={formData.name} onChange={set("name")} className={`mt-2 ${fieldClass}`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Email
+              <SmoothInput type="email" value={formData.email} onChange={set("email")} className={`mt-2 ${fieldClass}`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Phone
+              <SmoothInput type="text" value={formData.phone} onChange={set("phone")} className={`mt-2 ${fieldClass}`} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Outcome
+              <select value={formData.status} onChange={set("status")} className={`mt-2 ${fieldClass}`}>
                 <option>Contacted</option>
                 <option>Call not answered</option>
                 <option>Interested</option>
                 <option>Not interested</option>
                 <option>Follow-up scheduled</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Next Follow-up</label>
-              <input 
-                type="date"
-                value={formData.followUpDate}
-                onChange={(e) => setFormData({...formData, followUpDate: e.target.value})}
-                className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
-            </div>
+            </label>
+            <label className="block text-sm font-semibold sm:col-span-2">
+              Next follow-up
+              <SmoothInput type="date" value={formData.followUpDate} onChange={set("followUpDate")} className={`mt-2 ${fieldClass}`} />
+            </label>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-[#4B5563] uppercase tracking-wider mb-2 text-left">Call Notes</label>
-            <textarea 
+          <label className="block text-sm font-semibold">
+            Call notes
+            <textarea
               value={formData.notes}
-              onChange={(e) => setFormData({...formData, notes: e.target.value})}
-              placeholder="Summary of the conversation..."
-              className="w-full px-4 py-2 border border-[#E5E7EB] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 h-24"
+              onChange={set("notes")}
+              rows={4}
+              placeholder="A short summary of the conversation"
+              className={`mt-2 resize-y ${fieldClass}`}
             />
-          </div>
+          </label>
 
-          <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 space-y-3">
-            <p className="text-xs font-bold text-indigo-700 uppercase tracking-widest flex items-center gap-2">
-              <UserPlus className="w-3 h-3" /> Lead Details
-            </p>
-            <div className="grid grid-cols-1 gap-3">
-              <input 
-                placeholder="Country"
-                value={formData.country}
-                onChange={(e) => setFormData({...formData, country: e.target.value})}
-                className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
-              <input 
-                placeholder="Course (e.g. MBA)"
-                value={formData.course}
-                onChange={(e) => setFormData({...formData, course: e.target.value})}
-                className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
-              <input 
-                placeholder="Intake (e.g. 2026)"
-                value={formData.intake}
-                onChange={(e) => setFormData({...formData, intake: e.target.value})}
-                className="w-full px-4 py-1.5 bg-white border border-[#E5E7EB] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
-              />
+          <fieldset className="space-y-4 rounded-2xl bg-[var(--paper)] p-5">
+            <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
+              <UserPlus className="h-4 w-4 text-[var(--teal)]" aria-hidden="true" />
+              Lead details
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-semibold text-[var(--ink-soft)]">
+                Country
+                <SmoothInput type="text" placeholder="e.g. Canada" value={formData.country} onChange={set("country")} className={`mt-1.5 ${fieldClass}`} />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--ink-soft)]">
+                Course
+                <SmoothInput type="text" placeholder="e.g. MBA" value={formData.course} onChange={set("course")} className={`mt-1.5 ${fieldClass}`} />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--ink-soft)]">
+                Intake
+                <SmoothInput type="text" placeholder="e.g. 2026" value={formData.intake} onChange={set("intake")} className={`mt-1.5 ${fieldClass}`} />
+              </label>
             </div>
-          </div>
+          </fieldset>
 
-          <button 
+          {saveError && (
+            <p role="alert" className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {saveError}
+            </p>
+          )}
+
+          <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-[#4F46E5] text-white rounded-xl text-sm font-bold hover:bg-[#4338CA] transition-all shadow-lg flex items-center justify-center gap-2"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--teal)] font-semibold text-white transition hover:bg-[#0B5C56] disabled:cursor-wait disabled:opacity-70"
           >
-            {loading ? "Updating..." : "Save Call Log"}
-            <CheckCircle2 className="w-4 h-4" />
+            {loading ? "Saving…" : "Save call log"}
+            {!loading && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
           </button>
         </form>
-      </div>
-    </div>
+      </motion.section>
+    </motion.div>
   );
 }

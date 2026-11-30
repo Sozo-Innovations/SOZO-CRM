@@ -1,6 +1,7 @@
 import { Search, MapPin, Globe, Briefcase, UserCheck, AlertCircle, Phone, ArrowUpRight, Filter, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { amApi } from "../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function SearchBusinessPage() {
   const [query, setQuery] = useState("");
@@ -36,7 +37,7 @@ export function SearchBusinessPage() {
           
           <form onSubmit={handleSearch} className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#9CA3AF]" />
-            <input 
+            <SmoothInput 
               type="text"
               placeholder="Enter Business Name, GX ID or Phone..."
               className="w-full pl-12 pr-4 py-4 bg-white border border-[#E5E7EB] rounded-2xl text-sm font-bold outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-[#4F46E5] transition-all shadow-sm"

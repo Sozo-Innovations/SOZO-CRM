@@ -1,5 +1,6 @@
 import { X, Loader2, Plus, Globe, Video, MessageSquare, Image as ImageIcon, Users, Megaphone } from "lucide-react";
 import { useState } from "react";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 interface CreateContentModalProps {
   isOpen: boolean;
@@ -76,7 +77,7 @@ export function CreateContentModal({ isOpen, onClose, onSuccess }: CreateContent
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-black text-[#374151] mb-2 uppercase tracking-widest">Title / Name *</label>
-              <input
+              <SmoothInput
                 type="text"
                 required
                 value={formData.title}
@@ -88,7 +89,7 @@ export function CreateContentModal({ isOpen, onClose, onSuccess }: CreateContent
 
             <div>
               <label className="block text-xs font-black text-[#374151] mb-2 uppercase tracking-widest">Target URL (Optional)</label>
-              <input
+              <SmoothInput
                 type="url"
                 value={formData.url}
                 onChange={(e) => setFormData({ ...formData, url: e.target.value })}

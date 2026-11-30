@@ -1,6 +1,7 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import React, { useState, useEffect } from 'react';
 import { agentApi } from '../../lib/api';
-import { 
+import {
   FileText, CheckCircle2, Clock, Search, Filter, ChevronRight, GraduationCap, XCircle, FileCheck
 } from 'lucide-react';
 
@@ -103,7 +104,7 @@ export function ApplicationStatusPage() {
           <div className="p-4 border-b border-[#F3F4F6] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gray-50/50">
             <div className="relative max-w-sm w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-              <input 
+              <SmoothInput 
                 type="text" 
                 placeholder="Search students..." 
                 className="w-full pl-10 pr-4 py-2 bg-white border border-[#E5E7EB] rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#4F46E5] transition-all"

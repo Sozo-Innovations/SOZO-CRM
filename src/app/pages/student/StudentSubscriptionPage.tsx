@@ -278,7 +278,7 @@ export function StudentSubscriptionPage() {
       const options = {
 
         key:
-          "rzp_live_SdqWyTY0C7UH7A",
+          orderData.razorpayKeyId,
 
         amount:
           orderAmount,
@@ -415,6 +415,8 @@ export function StudentSubscriptionPage() {
         },
 
       };
+
+      if (!options.key) throw new Error("Razorpay credentials are not configured for this workspace.");
 
 
       /*

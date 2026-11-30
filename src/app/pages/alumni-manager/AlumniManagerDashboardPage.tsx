@@ -17,6 +17,17 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router";
 import { alumniManagerApi } from "../../../lib/api";
 
+const getDisplayText = (value: unknown, fallback: string): string => {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (!value || typeof value !== "object") return fallback;
+
+  const record = value as Record<string, unknown>;
+  const displayValue = record.name ?? record.fullName ?? record.email ?? record.gxId;
+  return typeof displayValue === "string" || typeof displayValue === "number"
+    ? String(displayValue)
+    : fallback;
+};
+
 export function AlumniManagerDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -274,11 +285,11 @@ export function AlumniManagerDashboardPage() {
             <tbody>
               {displayServices.map((srv, i) => (
                 <tr key={i} className="border-b border-slate-50 hover:bg-slate-50 transition-colors group">
-                  <td className="p-4 text-sm font-bold text-slate-500">{srv.id}</td>
-                  <td className="p-4 text-sm font-black text-slate-900">{srv.type}</td>
+                  <td className="p-4 text-sm font-bold text-slate-500">{getDisplayText(srv.id, "—")}</td>
+                  <td className="p-4 text-sm font-black text-slate-900">{getDisplayText(srv.type, "Service request")}</td>
                   <td className="p-4">
-                    <p className="text-sm font-bold text-slate-700">{srv.student}</p>
-                    <p className="text-xs font-medium text-teal-600 flex items-center gap-1 mt-0.5"><LinkIcon className="w-3 h-3"/> {srv.alumni}</p>
+                    <p className="text-sm font-bold text-slate-700">{getDisplayText(srv.student, "Unknown student")}</p>
+                    <p className="text-xs font-medium text-teal-600 flex items-center gap-1 mt-0.5"><LinkIcon className="w-3 h-3"/> {getDisplayText(srv.alumni, "Unassigned")}</p>
                   </td>
                   <td className="p-4 text-sm font-black text-slate-900">{srv.cost}</td>
                   <td className="p-4">

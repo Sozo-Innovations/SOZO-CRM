@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Briefcase, Plus, ShieldCheck, CheckCircle2, PauseCircle, Loader2 } from "lucide-react";
 import { alumniApi } from "../../../lib/api";
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 
 export function AlumniServicesPage() {
   const [loading, setLoading] = useState(true);
@@ -86,11 +87,11 @@ export function AlumniServicesPage() {
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="text-xs font-bold text-slate-500 uppercase">Service Type</label>
-              <input name="serviceType" type="text" placeholder="e.g. Accommodation Help" className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
+              <SmoothInput name="serviceType" type="text" placeholder="e.g. Accommodation Help" className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-500 uppercase">Price (₹)</label>
-              <input name="price" type="number" placeholder="799" className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
+              <SmoothInput name="price" type="number" placeholder="799" className="w-full mt-1 p-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500" required />
             </div>
             <div className="md:col-span-2">
               <label className="text-xs font-bold text-slate-500 uppercase">Description</label>

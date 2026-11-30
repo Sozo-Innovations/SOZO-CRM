@@ -1,3 +1,4 @@
+import { SmoothInput } from "@/app/components/ui/smooth-input";
 import {
    Users,
    MessageSquare,
@@ -88,7 +89,7 @@ export function StudentAlumniPage() {
 
          // 4. Open Razorpay Modal
          const options = {
-            key: "rzp_live_SdqWyTY0C7UH7A", // Match backend key to avoid 401 mismatch
+            key: paymentOrder.razorpayKeyId,
             amount: order.amount,
             currency: order.currency,
             name: "GlobXplore",
@@ -125,6 +126,8 @@ export function StudentAlumniPage() {
             }
          };
 
+         if (!options.key) throw new Error("Razorpay credentials are not configured for this workspace.");
+
          const rzp = new (window as any).Razorpay(options);
          rzp.open();
 
@@ -151,7 +154,7 @@ export function StudentAlumniPage() {
             </div>
             <div className="flex-1 max-w-md relative">
                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-               <input
+               <SmoothInput
                   type="text"
                   placeholder="Search by University, Course or Expertise..."
                   className="w-full pl-12 pr-6 py-3 bg-white border border-slate-100 rounded-2xl shadow-sm outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium text-sm"

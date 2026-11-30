@@ -1,6 +1,15 @@
 // API Client for GlobXplore CRM
 import { toast } from "sonner";
-const BASE_URL = import.meta.env.VITE_API_URL || '/api';
+// The production SPA is hosted on Vercel while the Express API runs on Render.
+// Keep VITE_API_URL as the deployment override, but never send production API
+// requests to Vercel's static SPA rewrite.
+const configuredApiUrl = String(import.meta.env.VITE_API_URL || '').trim();
+const frontendOrigin = typeof window === 'undefined' ? '' : window.location.origin;
+const configuredApiIsSameOrigin = Boolean(configuredApiUrl && frontendOrigin && new URL(configuredApiUrl, frontendOrigin).origin === frontendOrigin);
+const productionApiUrl = 'https://globxplore-2.onrender.com/api';
+const BASE_URL = (import.meta.env.PROD && (!configuredApiUrl || configuredApiIsSameOrigin)
+  ? productionApiUrl
+  : configuredApiUrl || '/api').replace(/\/$/, '');
 
 /**
  * Basic helper to add auth token

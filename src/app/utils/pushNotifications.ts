@@ -9,7 +9,12 @@
  *  - Unsubscribing
  */
 
-const BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const configuredApiUrl = String(import.meta.env.VITE_API_URL || '').trim();
+const frontendOrigin = typeof window === 'undefined' ? '' : window.location.origin;
+const configuredApiIsSameOrigin = Boolean(configuredApiUrl && frontendOrigin && new URL(configuredApiUrl, frontendOrigin).origin === frontendOrigin);
+const BASE_URL = (import.meta.env.PROD && (!configuredApiUrl || configuredApiIsSameOrigin)
+  ? 'https://globxplore-2.onrender.com/api'
+  : configuredApiUrl || '/api').replace(/\/$/, '');
 
 // ---------------------------------------------------------------------------
 // Helpers
